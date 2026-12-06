@@ -1,0 +1,440 @@
+本版为检测ip和端口，自动设置
+
+
+#!/bin/bash
+
+set -euo pipefail
+umask 077
+
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+
+# ==================== 基础参数 ====================
+
+SSH_PASSWORD="abc123"
+
+MIRROR="https://deb.debian.org/debian"
+URL="$MIRROR/dists/trixie/main/installer-amd64/current/images/netboot/debian-installer/amd64"
+
+if [[ "$(id -u)" -ne 0 ]]; then
+    echo "错误：请使用 root 用户运行此脚本。"
+    exit 1
+fi
+
+if [[ "$(uname -m)" != "x86_64" ]]; then
+    echo "错误：此脚本仅支持 amd64 架构。"
+    exit 1
+fi
+
+if [[ "$(systemd-detect-virt --container 2>/dev/null || true)" != "none" ]] &&
+   systemd-detect-virt --container --quiet 2>/dev/null; then
+    echo "错误：此脚本不支持 LXC 等容器环境。"
+    exit 1
+fi
+
+# ==================== 自动检测网络 ====================
+
+echo "正在检测当前 IPv4 网络配置……"
+
+ROUTE=$(ip -4 route get 1.1.1.1 | head -n 1)
+
+IFACE=$(awk '{
+    for(i=1;i<NF;i++)
+        if($i=="dev") {print $(i+1); exit}
+}' <<< "$ROUTE")
+
+IP=$(awk '{
+    for(i=1;i<NF;i++)
+        if($i=="src") {print $(i+1); exit}
+}' <<< "$ROUTE")
+
+GATEWAY=$(awk '{
+    for(i=1;i<NF;i++)
+        if($i=="via") {print $(i+1); exit}
+}' <<< "$ROUTE")
+
+if [[ -z "$IFACE" || -z "$IP" || -z "$GATEWAY" ]]; then
+    echo "错误：无法完整获取 IPv4 网络参数。"
+    echo "为避免重启后失联，已停止执行。"
+    exit 1
+fi
+
+CIDR=$(ip -o -4 addr show dev "$IFACE" scope global |
+    awk -v ip="$IP" '
+        {
+            split($4,a,"/")
+            if(a[1]==ip) {
+                print $4
+                exit
+            }
+        }
+    ')
+
+if [[ -z "$CIDR" ]]; then
+    echo "错误：无法获取 IPv4 子网前缀。"
+    exit 1
+fi
+
+PREFIX="${CIDR#*/}"
+
+# 将 CIDR 前缀转换为子网掩码
+MASK=$(( (0xffffffff << (32 - PREFIX)) & 0xffffffff ))
+
+NETMASK=$(printf '%d.%d.%d.%d' \
+    "$(( (MASK >> 24) & 255 ))" \
+    "$(( (MASK >> 16) & 255 ))" \
+    "$(( (MASK >> 8) & 255 ))" \
+    "$(( MASK & 255 ))")
+
+MAC=$(cat "/sys/class/net/$IFACE/address")
+
+# 获取当前 IPv4 DNS，排除本地回环地址
+DNS=$(awk '
+    $1=="nameserver" &&
+    $2 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ &&
+    $2 !~ /^127\./ &&
+    $2 != "0.0.0.0" {
+        print $2
+    }
+' /etc/resolv.conf | sort -u | paste -sd ' ' -)
+
+# 兼容 systemd-resolved
+if [[ -z "$DNS" && -f /run/systemd/resolve/resolv.conf ]]; then
+    DNS=$(awk '
+        $1=="nameserver" &&
+        $2 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ &&
+        $2 !~ /^127\./ {
+            print $2
+        }
+    ' /run/systemd/resolve/resolv.conf |
+        sort -u | paste -sd ' ' -)
+fi
+
+if [[ -z "$DNS" ]]; then
+    DNS="1.1.1.1 8.8.8.8"
+    echo "未检测到可用的 IPv4 DNS，将使用公共 DNS。"
+fi
+
+# ==================== 手动输入 SSH 端口 ====================
+
+while true; do
+    read -rp "请输入 SSH 端口（1-65535）：" SSH_PORT
+
+    if [[ "$SSH_PORT" =~ ^[0-9]{1,5}$ ]] &&
+       (( 10#$SSH_PORT >= 1 && 10#$SSH_PORT <= 65535 )); then
+        SSH_PORT=$((10#$SSH_PORT))
+        break
+    fi
+
+    echo "错误：请输入有效的 SSH 端口。"
+done
+
+# ==================== 显示检测结果 ====================
+
+echo
+echo "当前检测到的网络配置："
+echo
+echo "网络模式：静态 IPv4"
+echo "网络接口：$IFACE"
+echo "MAC 地址：$MAC"
+echo "IPv4 地址：$IP"
+echo "子网前缀：/$PREFIX"
+echo "子网掩码：$NETMASK"
+echo "默认网关：$GATEWAY"
+echo "DNS 服务器：$DNS"
+echo "SSH 端口：$SSH_PORT"
+echo
+echo "请确认上述网络参数正确。"
+echo "请确保指定的 SSH 端口允许公网访问。"
+echo
+
+while true; do
+    read -rp "确认使用上述配置？[yes/y/no/n]：" CONFIRM
+
+    case "${CONFIRM,,}" in
+        yes|y) break ;;
+        no|n) exit 0 ;;
+        *) echo "输入错误，请重新输入。" ;;
+    esac
+done
+
+# ==================== 安装必要工具 ====================
+
+apt update
+
+apt install -y --no-install-recommends \
+    curl ca-certificates cpio gzip xz-utils \
+    kexec-tools openssl
+
+# ==================== 下载安装器 ====================
+
+WORKDIR=$(mktemp -d /var/tmp/debian-install.XXXXXX)
+cd "$WORKDIR"
+
+curl -fLO "$URL/linux"
+curl -fLO "$URL/initrd.gz"
+
+curl -fsSL \
+    "$MIRROR/dists/trixie/main/debian-installer/binary-amd64/Packages.xz" \
+    | xz -dc > Packages
+
+mkdir initrd
+cd initrd
+
+gzip -dc ../initrd.gz | cpio -idm --quiet
+
+# ==================== 嵌入 SSH ====================
+
+FILE=$(awk '
+    BEGIN { RS=""; FS="\n" }
+    $1 == "Package: openssh-server-udeb" {
+        for(i=1;i<=NF;i++)
+            if($i ~ /^Filename: /) {
+                sub(/^Filename: /,"",$i)
+                print $i
+                exit
+            }
+    }
+' ../Packages)
+
+if [[ -z "$FILE" ]]; then
+    echo "错误：找不到 openssh-server-udeb。"
+    exit 1
+fi
+
+curl -fsSL "$MIRROR/$FILE" -o ../openssh.udeb
+dpkg-deb -x ../openssh.udeb .
+
+test -x usr/sbin/sshd
+test -x usr/bin/ssh-keygen
+
+# ==================== 跳过低内存警告 ====================
+
+LOWMEM=$(find . -name S38lowmemwarn -type f -print -quit)
+
+if [[ -n "$LOWMEM" ]]; then
+    sed -i 's/lowmem_debconf lowmem\/low.*/:/' "$LOWMEM"
+fi
+
+# ==================== 保存网络及密码 ====================
+
+mkdir -p configs
+
+cat > configs/network <<EOF
+IP='$IP'
+PREFIX='$PREFIX'
+GATEWAY='$GATEWAY'
+DNS='$DNS'
+MAC='$MAC'
+SSH_PORT='$SSH_PORT'
+EOF
+
+printf '%s\n' "$SSH_PASSWORD" |
+    openssl passwd -6 -stdin > configs/password
+
+unset SSH_PASSWORD
+
+# ==================== SSH 配置 ====================
+
+mkdir -p etc/ssh
+
+cat > etc/ssh/sshd_config <<EOF
+Port $SSH_PORT
+AddressFamily inet
+ListenAddress 0.0.0.0
+PermitRootLogin yes
+PasswordAuthentication yes
+KbdInteractiveAuthentication no
+PidFile /run/sshd.pid
+EOF
+
+# ==================== SSH 启动脚本 ====================
+
+cat > start-ssh.sh <<'EOF'
+#!/bin/sh
+set -e
+
+mkdir -p /run/sshd /root
+chmod 755 /run/sshd
+
+HASH=$(cat /configs/password)
+
+touch /etc/shadow
+chmod 600 /etc/shadow
+
+sed -i '/^root:/d' /etc/shadow
+printf 'root:%s:1:0:99999:7:::\n' "$HASH" >> /etc/shadow
+
+grep -q '^nogroup:' /etc/group ||
+    echo 'nogroup:x:65534:' >> /etc/group
+
+grep -q '^sshd:' /etc/passwd ||
+    echo 'sshd:x:100:65534::/run/sshd:/bin/false' >> /etc/passwd
+
+/usr/bin/ssh-keygen -A
+/usr/sbin/sshd -t
+/usr/sbin/sshd
+EOF
+
+# ==================== 静态网络配置脚本 ====================
+
+cat > setup-network.sh <<'EOF'
+#!/bin/sh
+set -e
+
+. /configs/network
+
+IFACE=""
+
+# 通过 MAC 地址匹配原系统网卡
+for n in /sys/class/net/*; do
+    [ -f "$n/address" ] || continue
+
+    if [ "$(cat "$n/address")" = "$MAC" ]; then
+        IFACE="${n##*/}"
+        break
+    fi
+done
+
+if [ -z "$IFACE" ]; then
+    echo "Cannot find original network interface"
+    exit 1
+fi
+
+# 配置静态 IPv4
+ip link set "$IFACE" up
+ip -4 addr replace "$IP/$PREFIX" dev "$IFACE"
+
+# 兼容 onlink 网关
+ip -4 route replace default via "$GATEWAY" dev "$IFACE" onlink
+
+# 配置 DNS
+: > /etc/resolv.conf
+
+for server in $DNS; do
+    echo "nameserver $server" >> /etc/resolv.conf
+done
+
+echo "Network configured: $IFACE $IP/$PREFIX"
+
+# 启动 SSH
+if ! pidof sshd >/dev/null 2>&1; then
+    /bin/sh /start-ssh.sh
+fi
+EOF
+
+# ==================== 网络初始化钩子 ====================
+
+NETCFG="var/lib/dpkg/info/netcfg.postinst"
+
+test -f "$NETCFG"
+mv "$NETCFG" "$NETCFG.original"
+
+cat > "$NETCFG" <<'EOF'
+#!/bin/sh
+
+/bin/sh /var/lib/dpkg/info/netcfg.postinst.original "$@" || exit $?
+
+/bin/sh /setup-network.sh >> /var/log/custom-network.log 2>&1
+
+exit 0
+EOF
+
+chmod 755 "$NETCFG"
+
+# ==================== 新系统配置 ====================
+
+cat > configure-target.sh <<EOF
+#!/bin/sh
+set -e
+
+rm -f /target/etc/apt/apt.conf.d/00InstallRecommends
+
+mkdir -p /target/etc/ssh/sshd_config.d
+
+printf 'Port %s\n' "$SSH_PORT" \
+    > /target/etc/ssh/sshd_config.d/01-port.conf
+
+mkdir -p /target/run/sshd
+
+in-target /usr/sbin/sshd -t
+EOF
+
+# ==================== Debian Preseed ====================
+
+cat > preseed.cfg <<EOF
+d-i debian-installer/locale string en_US.UTF-8
+d-i keyboard-configuration/xkb-keymap select us
+
+d-i netcfg/choose_interface select auto
+d-i netcfg/disable_autoconfig boolean true
+d-i netcfg/disable_dhcp boolean true
+d-i netcfg/get_ipaddress string $IP
+d-i netcfg/get_netmask string $NETMASK
+d-i netcfg/get_gateway string $GATEWAY
+d-i netcfg/get_nameservers string $DNS
+d-i netcfg/confirm_static boolean true
+d-i netcfg/hostname string localhost
+d-i netcfg/get_domain string
+
+d-i base-installer/kernel/image string linux-image-cloud-amd64
+d-i base-installer/install-recommends boolean false
+
+tasksel tasksel/first multiselect ssh-server
+d-i pkgsel/upgrade select safe-upgrade
+
+d-i preseed/late_command string /bin/sh /configure-target.sh
+EOF
+
+# ==================== 重新打包 initrd ====================
+
+find . | cpio --quiet -o -H newc -R 0:0 \
+    | gzip -1 > ../initrd-custom.gz
+
+cd ..
+
+gzip -t initrd-custom.gz
+
+# ==================== 加载安装器 ====================
+
+kexec -l linux --initrd=initrd-custom.gz \
+    --append="auto=true priority=critical console=ttyS0,115200n8 console=tty0 panic=0"
+
+test "$(cat /sys/kernel/kexec_loaded)" = "1"
+
+# ==================== 最终确认 ====================
+
+echo
+echo "Debian 13 安装器准备完成。"
+echo
+echo "IPv4 地址：$IP"
+echo "SSH 用户：root"
+echo "SSH 端口：$SSH_PORT"
+echo
+echo "连接命令："
+echo "ssh -p $SSH_PORT root@$IP"
+echo
+echo "登录后执行："
+echo "export TERM=xterm"
+echo "screen -d -r"
+echo
+echo "警告："
+echo "执行后当前 SSH 连接将断开。"
+echo "请确保服务器网络和 SSH 端口配置正确。"
+echo "如果安装器无法联网，可能需要商家协助恢复系统。"
+echo
+
+while true; do
+    read -rp "确认启动安装器？[yes/y/no/n]：" CONFIRM
+
+    case "${CONFIRM,,}" in
+        yes|y) break ;;
+        no|n)
+            kexec -u
+            exit 0
+            ;;
+        *) echo "输入错误，请重新输入。" ;;
+    esac
+done
+
+sync
+kexec -e
