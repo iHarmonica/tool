@@ -1,0 +1,307 @@
+
+#!/bin/bash
+set -euo pipefail
+umask 077
+
+MIRROR="https://deb.debian.org/debian"
+NETBOOT="$MIRROR/dists/trixie/main/installer-amd64/current/images/netboot/debian-installer/amd64"
+
+# ==================== 公共函数 ====================
+
+die() {
+    echo "错误：$*" >&2
+    exit 1
+}
+
+confirm() {
+    local answer
+    while true; do
+        read -rp "$1 [y/N]：" answer || return 1
+        case "${answer,,}" in
+            y|yes) return 0 ;;
+            ""|n|no) return 1 ;;
+            *) echo "请输入 yes、y、no 或 n。" ;;
+        esac
+    done
+}
+
+# ==================== 环境检查 ====================
+
+[[ "$EUID" -eq 0 ]] || die "请使用 root 权限运行。"
+
+[[ "$(uname -m)" == "x86_64" ]] ||
+    die "仅支持 AMD64 架构。"
+
+[[ -f /etc/debian_version ]] ||
+    die "当前系统不是 Debian 系列系统。"
+
+VIRT=$(systemd-detect-virt 2>/dev/null || true)
+
+case "$VIRT" in
+    lxc|lxc-libvirt|openvz|docker)
+        die "容器环境不支持此重装方式。"
+        ;;
+esac
+
+if [[ -r /proc/sys/kernel/kexec_load_disabled ]]; then
+    [[ "$(cat /proc/sys/kernel/kexec_load_disabled)" == "0" ]] ||
+        die "当前内核已禁用 kexec。"
+fi
+
+MEMORY=$(awk '/MemTotal:/ {print $2}' /proc/meminfo)
+
+if (( MEMORY < 450000 )); then
+    die "可用物理内存过低，不建议使用此方式。"
+fi
+
+echo "===== 当前系统信息 ====="
+echo "虚拟化类型：$VIRT"
+echo "CPU 架构：$(uname -m)"
+echo "内核版本：$(uname -r)"
+echo "物理内存：$((MEMORY / 1024)) MiB"
+
+if [[ -d /sys/firmware/efi ]]; then
+    echo "启动方式：UEFI"
+else
+    echo "启动方式：BIOS"
+fi
+
+# ==================== 网络检测 ====================
+
+echo
+echo "正在检测网络配置……"
+
+ROUTE=$(ip -4 route get 1.1.1.1)
+
+NIC=$(awk '{
+    for(i=1;i<=NF;i++)
+        if($i=="dev") print $(i+1)
+}' <<< "$ROUTE")
+
+LOCAL_IP=$(awk '{
+    for(i=1;i<=NF;i++)
+        if($i=="src") print $(i+1)
+}' <<< "$ROUTE")
+
+[[ -n "$NIC" && -n "$LOCAL_IP" ]] ||
+    die "无法检测当前 IPv4 网络。"
+
+echo "当前网卡：$NIC"
+echo "内网 IPv4：$LOCAL_IP"
+echo "当前默认路由："
+ip -4 route show default
+
+echo
+echo "安装器将使用 DHCP 自动配置 IPv4。"
+echo "不会将公网 IPv4 直接配置到网卡。"
+
+# ==================== 安装依赖 ====================
+
+PACKAGES=()
+
+for pkg in kexec-tools curl ca-certificates cpio gzip; do
+    if ! dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null |
+        grep -qx 'install ok installed'; then
+        PACKAGES+=("$pkg")
+    fi
+done
+
+if (( ${#PACKAGES[@]} > 0 )); then
+    echo
+    echo "需要安装：${PACKAGES[*]}"
+
+    echo "kexec-tools kexec-tools/load_kexec boolean false" |
+        debconf-set-selections
+
+    apt-get update
+    DEBIAN_FRONTEND=noninteractive \
+        apt-get install -y --no-install-recommends \
+        "${PACKAGES[@]}"
+fi
+
+# ==================== 公网 IP ====================
+
+PUBLIC_IP=$(
+    curl -4 -fsS --max-time 5 \
+        https://checkip.amazonaws.com 2>/dev/null || true
+)
+
+while true; do
+    read -rp "Lightsail 公网 IPv4 [$PUBLIC_IP]：" INPUT_IP
+    PUBLIC_IP="${INPUT_IP:-$PUBLIC_IP}"
+
+    if [[ "$PUBLIC_IP" =~ ^([0-9]{1,3}\.){3}[0-9]{1,3}$ ]]; then
+        break
+    fi
+
+    echo "请输入有效的公网 IPv4。"
+done
+
+# ==================== 安装器密码 ====================
+
+echo
+echo "请设置 Debian 安装器的 SSH 登录密码。"
+echo "允许使用字母、数字及 _ . @ % + - 符号。"
+
+while true; do
+    read -rsp "安装器 SSH 密码：" PASSWORD
+    echo
+
+    if [[ "$PASSWORD" =~ ^[A-Za-z0-9_.@%+-]{8,}$ ]]; then
+        break
+    fi
+
+    echo "密码至少需要 8 位，且不能包含空格或其他符号。"
+done
+
+# ==================== 下载安装器 ====================
+
+WORK_DIR=$(mktemp -d /var/tmp/debian-kexec.XXXXXX)
+
+trap 'rm -rf -- "$WORK_DIR"' EXIT
+
+echo
+echo "正在下载 Debian 13 官方安装器……"
+
+curl -fL --retry 3 --connect-timeout 15 \
+    "$NETBOOT/linux" \
+    -o "$WORK_DIR/linux"
+
+curl -fL --retry 3 --connect-timeout 15 \
+    "$NETBOOT/initrd.gz" \
+    -o "$WORK_DIR/initrd.gz"
+
+[[ -s "$WORK_DIR/linux" ]] ||
+    die "内核下载失败。"
+
+gzip -t "$WORK_DIR/initrd.gz" ||
+    die "initrd 文件损坏。"
+
+# ==================== 内嵌 Preseed ====================
+
+echo "正在生成 Preseed 配置……"
+
+mkdir -p "$WORK_DIR/overlay"
+
+cat > "$WORK_DIR/overlay/preseed.cfg" <<EOF
+#_preseed_V1
+
+# 语言和键盘
+d-i debian-installer/locale string en_US.UTF-8
+d-i keyboard-configuration/xkb-keymap select us
+
+# DHCP 网络
+d-i netcfg/choose_interface select auto
+d-i netcfg/disable_autoconfig boolean false
+d-i netcfg/disable_dhcp boolean false
+d-i netcfg/dhcp_timeout string 60
+d-i netcfg/dhcpv6_timeout string 30
+d-i netcfg/get_hostname string debian
+d-i netcfg/get_domain string local
+d-i netcfg/hostname string debian
+d-i netcfg/wireless_wep string
+
+# Debian 官方镜像
+d-i mirror/country string manual
+d-i mirror/protocol string http
+d-i mirror/http/hostname string deb.debian.org
+d-i mirror/http/directory string /debian
+d-i mirror/http/proxy string
+d-i mirror/suite string trixie
+d-i mirror/udeb/suite string trixie
+
+# SSH network-console
+d-i anna/choose_modules string network-console
+d-i preseed/early_command string anna-install network-console
+d-i network-console/password-disabled boolean false
+d-i network-console/password password $PASSWORD
+d-i network-console/password-again password $PASSWORD
+EOF
+
+unset PASSWORD
+
+# 将独立的 CPIO 归档追加到原始 initrd
+# 无需完整解包和重新打包官方 initrd
+
+(
+    cd "$WORK_DIR/overlay"
+    printf '%s\n' preseed.cfg |
+        cpio --quiet -o -H newc |
+        gzip -9
+) > "$WORK_DIR/preseed.cpio.gz"
+
+cat "$WORK_DIR/initrd.gz" \
+    "$WORK_DIR/preseed.cpio.gz" \
+    > "$WORK_DIR/initrd-new.gz"
+
+gzip -t "$WORK_DIR/initrd-new.gz" ||
+    die "新 initrd 完整性检查失败。"
+
+echo "Preseed 已嵌入 initrd。"
+
+# ==================== 内核参数 ====================
+
+CMDLINE="auto=true priority=critical"
+CMDLINE+=" preseed/file=/preseed.cfg"
+CMDLINE+=" netcfg/choose_interface=auto"
+CMDLINE+=" netcfg/disable_dhcp=false"
+CMDLINE+=" netcfg/disable_autoconfig=false"
+CMDLINE+=" net.ifnames=0 biosdevname=0"
+CMDLINE+=" console=tty0 console=ttyS0,115200n8"
+CMDLINE+=" DEBIAN_FRONTEND=text"
+CMDLINE+=" ---"
+
+# ==================== 加载内核 ====================
+
+echo
+echo "正在加载 Debian Installer 内核……"
+
+kexec -l "$WORK_DIR/linux" \
+    --initrd="$WORK_DIR/initrd-new.gz" \
+    --append="$CMDLINE"
+
+if [[ -r /sys/kernel/kexec_loaded ]]; then
+    [[ "$(cat /sys/kernel/kexec_loaded)" == "1" ]] ||
+        die "kexec 内核加载失败。"
+fi
+
+# ==================== 最终确认 ====================
+
+echo
+echo "===== 重装配置 ====="
+echo "目标系统：Debian 13 Trixie"
+echo "网络方式：DHCP"
+echo "公网 IPv4：$PUBLIC_IP"
+echo "安装器用户：installer"
+echo "安装器端口：22"
+echo "磁盘分区：手动"
+echo "自动格式化：否"
+echo
+echo "请确认以下事项："
+echo "1. 已创建 Lightsail 实例快照。"
+echo "2. 已在 Lightsail 防火墙放行 TCP 22。"
+echo "3. 已确认公网 IPv4 地址。"
+echo "4. 已记住安装器 SSH 密码。"
+echo
+echo "启动安装器后，请在本地终端执行："
+echo
+echo "ssh -o UserKnownHostsFile=~/.ssh/known_hosts-debian-installer installer@$PUBLIC_IP"
+echo
+echo "注意：当前 SSH 连接将断开。"
+echo "Lightsail 网页 SSH 控制台可能无法连接安装器。"
+
+if ! confirm "是否立即启动 Debian 安装器？"; then
+    kexec -u
+    echo "已取消重装。"
+    exit 0
+fi
+
+# ==================== 执行 kexec ====================
+
+echo "正在启动 Debian Installer……"
+echo "请等待安装器完成网络初始化。"
+
+sync
+kexec -e
+
+die "kexec 执行失败。"
