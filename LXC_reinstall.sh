@@ -11,13 +11,34 @@ function print_help(){
 }
 
 function check_lxc(){
+    local arch cttype confirm_ans
+
+    arch=$(uname -m)
+    echo -e "\e[1;36m当前系统架构：${arch}\e[m"
+
+    if ! command -v virt-what >/dev/null 2>&1; then
+        echo -e "\e[1;31m未安装 virt-what，无法自动检测虚拟化类型。\e[m"
+        exit 1
+    fi
+
     cttype=$(virt-what | sed -n 1p)
     if [[ "$cttype" == "lxc" ]]; then
-        echo -e '\e[1;33m检测到容器类型：lxc\e[m'
+        echo -e '\e[1;33m检测到虚拟化类型：lxc\e[m'
     else
         [ -z "$cttype" ] && cttype="unknown"
         echo -e "\e[1;31m检测到虚拟化类型：${cttype}。本脚本只适用于 LXC。\e[m"
         exit 1
+    fi
+
+    confirm_ans=""
+    while [[ "$confirm_ans" != "yes" && "$confirm_ans" != "no" ]]; do
+        echo -ne "\e[1;33m确认要清空当前数据并重装 LXC 系统吗？(yes/no):\e[m"
+        read confirm_ans < /dev/tty
+    done
+
+    if [[ "$confirm_ans" != "yes" ]]; then
+        echo -e "\e[1;33m已取消重装。\e[m"
+        exit 0
     fi
 }
 
@@ -180,9 +201,10 @@ function post_install(){
 
 function main(){
     print_help
+    check_lxc
+
     echo -e '\e[1;32m正在安装所需依赖...\e[m'
     install_requirement
-    check_lxc
     read_lxc_template
 
     echo -e '\e[1;32m正在下载系统镜像...\e[m'
