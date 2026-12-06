@@ -1,8 +1,8 @@
 
-说明：
-阿里云、AWS：低内存模式可用，执行后要等待 1 分钟，再连接，grub /dev/nvme0n1
-Linode 执行后可以进入安装程序，但是在磁盘分区和引导部分出现问题，两个盘，sda sdb
-zoro：/dev/vda
+# 说明：
+# 阿里云、AWS：低内存模式可用，执行后要等待 1 分钟，再连接，grub /dev/nvme0n1
+# Linode 执行后可以进入安装程序，但是在磁盘分区和引导部分出现问题，两个盘，sda sdb
+# zoro：/dev/vda
 
 echo 'export PATH=$PATH:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin' >> /root/.bashrc && source /root/.bashrc
 apt update && apt install -y kexec-tools
