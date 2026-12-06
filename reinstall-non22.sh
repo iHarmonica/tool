@@ -1,4 +1,5 @@
 # 说明：适用于SSH端口非22的机器，比如zorocloud，自动获取ip和端口
+# zoro：/dev/vda
 # 在另个SSH中输入：ssh -p root@ip 进入busybox，然后输入下面两个命令即可进行安装
 # export TERM=xterm
 # screen -d -r
