@@ -1,4 +1,4 @@
-# 适用于 SSH 22 端口的 VPS 重装，SSH 非 22 端口，需使用其他脚本
+# 适用于 SSH 22 端口可用的 kexec 方式重装，SSH 非 22 端口，需使用 reinstall-non22.sh 脚本
 
 #!/bin/bash
 
