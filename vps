@@ -1,0 +1,171 @@
+import json
+import os
+import time
+import urllib.parse
+import urllib.request
+
+API = "https://stockping.meowvps.com"
+CUR = "stockping.cursor"
+
+# ===== 你的配置 =====
+TG_BOT_TOKEN = os.getenv("TG_BOT_TOKEN", "你的_BOT_TOKEN")
+TG_CHAT_ID = os.getenv("TG_CHAT_ID", "你的_CHAT_ID")
+
+# 服务端过滤参数（文档建议补漏和实时用同一套过滤）
+# 例如只看补货事件，或加上 merchant=dmit,vmiss
+STREAM_FILTER = "type=restock"
+
+# 客户端精细过滤（按需改；留空/None 表示不过滤）
+WATCH_MERCHANTS = {"aaitr", "lowendrack", "resiux", "zoro"}          # 例如 {"dmit", "vmiss"}，留空则不额外卡商家
+KEYWORDS = []  # 在产品名/规格/商家名里模糊匹配（小写），留空则推全部，，，，，              
+MAX_PRICE_USD = None              # 例如 50.0，只推价格 <= 50 且币种为 USD 的（拿不到价格的会放行，按需调整）
+# ====================
+
+
+def http_get(path: str, timeout: int = 30):
+    req = urllib.request.Request(
+        API + path,
+        headers={"User-Agent": "stockping-tg-bot/1.0"},
+    )
+    return urllib.request.urlopen(req, timeout=timeout)
+
+
+def send_tg(text: str):
+    url = f"https://api.telegram.org/bot{TG_BOT_TOKEN}/sendMessage"
+    payload = json.dumps({
+        "chat_id": TG_CHAT_ID,
+        "text": text,
+        "parse_mode": "HTML",
+        "disable_web_page_preview": True,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        url,
+        data=payload,
+        headers={"Content-Type": "application/json"},
+        method="POST",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=15) as resp:
+            resp.read()
+    except Exception as ex:
+        print("TG 推送失败:", ex)
+
+
+def should_notify(e: dict) -> bool:
+    if e.get("type") != "restock":
+        return False
+    p = e.get("product") or {}
+    merchant = (p.get("merchant") or "").lower()
+    if WATCH_MERCHANTS and merchant not in {m.lower() for m in WATCH_MERCHANTS}:
+        return False
+
+    haystack = " ".join([
+        str(p.get("merchant_name") or ""),
+        str(p.get("name") or ""),
+        str(p.get("spec_text") or ""),
+        str(p.get("line") or ""),
+    ]).lower()
+    if KEYWORDS and not any(k.lower() in haystack for k in KEYWORDS):
+        return False
+
+    if MAX_PRICE_USD is not None:
+        price = p.get("price") or {}
+        amt = price.get("amount")
+        cur = price.get("currency")
+        if amt is not None and cur == "USD" and float(amt) > MAX_PRICE_USD:
+            return False
+
+    return True
+
+
+def format_msg(e: dict) -> str:
+    p = e.get("product") or {}
+    merchant_name = urllib.parse.quote("") and ""  # 占位，不用转义整句
+    esc = lambda s: str(s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
+    name = esc(p.get("name"))
+    m_name = esc(p.get("merchant_name"))
+    spec = esc(p.get("spec_text") or "无规格信息")
+    price_text = esc((p.get("price") or {}).get("text") or "价格未知")
+    qty = p.get("stock_qty")
+    unlimited = p.get("unlimited")
+    if unlimited:
+        stock_str = "不限量"
+    elif qty is not None:
+        stock_str = f"剩余 {qty}"
+    else:
+        stock_str = "有货（数量未知）"
+
+    ts = esc(e.get("ts") or "")
+    url = p.get("url") or ""
+    buy_line = f'\n🛒 <a href="{esc(url)}">立即下单</a>' if url.startswith("http") else ""
+
+    return (
+        f"🟢 <b>补货提醒｜{m_name}</b>\n"
+        f"📦 套餐：<code>{name}</code>\n"
+        f"⚙️ 配置：{spec}\n"
+        f"💰 价格：{price_text} ｜ 📊 {stock_str}\n"
+        f"🕒 时间：{ts}"
+        f"{buy_line}"
+    )
+
+
+def handle(e: dict):
+    print(f"[{e.get('seq')}] {e.get('ts')} {e.get('type')} {(e.get('product') or {}).get('name')}")
+    if should_notify(e):
+        send_tg(format_msg(e))
+
+
+def main():
+    global cursor
+    try:
+        cursor = int(open(CUR, "r", encoding="utf-8").read().strip())
+    except (OSError, ValueError):
+        # 首次启动：从最新游标开始，不刷历史事件
+        latest = json.load(http_get("/v1/events?limit=1"))
+        cursor = int(latest["next"])
+
+    def on_event(e: dict):
+        global cursor
+        seq = int(e["seq"])
+        if seq <= cursor:
+            return
+        handle(e)
+        cursor = seq
+        tmp = CUR + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(str(cursor))
+        os.replace(tmp, CUR)
+
+    while True:
+        try:
+            # 1) 补漏：拉取断开期间错过的事件
+            while True:
+                q = f"/v1/events?since={cursor}&limit=1000"
+                if STREAM_FILTER:
+                    q += "&" + STREAM_FILTER
+                r = json.load(http_get(q, timeout=30))
+                for ev in r.get("events", []):
+                    on_event(ev)
+                if r.get("count", 0) < 1000:
+                    break
+
+            # 2) 实时：SSE 推送（服务端每 15s 发一次 ": ping" 心跳，timeout 设 60s 够用）
+            sq = f"/v1/stream?since={cursor}"
+            if STREAM_FILTER:
+                sq += "&" + STREAM_FILTER
+            data = ""
+            for raw_line in http_get(sq, timeout=60):
+                line = raw_line.decode("utf-8", errors="replace").rstrip("\r\n")
+                if line.startswith("data:"):
+                    data += line[5:].strip()
+                elif line == "" and data:
+                    on_event(json.loads(data))
+                    data = ""
+        except Exception as ex:
+            print("连接断开，3 秒后重连:", ex)
+            time.sleep(3)
+
+
+if __name__ == "__main__":
+    main()
