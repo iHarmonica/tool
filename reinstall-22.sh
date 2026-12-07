@@ -148,7 +148,7 @@ while true; do
     echo
     echo "请选择安装器网络配置方式："
     echo "1. DHCP / 自动网络配置 [适用于大多数，包括阿里云/AWS]"
-    echo "2. 静态 IPv4"
+    echo "2. 静态 IPv4 [适用于PSYCHZ服务器]"
     echo "3. 静态 IPv6 [适用于IPv6网络，如Kumo/BIGLOBE]"
     echo "0. 退出"
     echo
