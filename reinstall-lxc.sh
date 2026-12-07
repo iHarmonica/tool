@@ -26,7 +26,39 @@ die() {
     exit 1
 }
 
+check_lxc() {
+    [ "$(id -u)" = 0 ] ||
+        die "请使用 root 权限运行。"
+
+    echo "正在检测虚拟化环境……"
+
+    if command -v virt-what >/dev/null 2>&1; then
+        VIRT=$(virt-what 2>/dev/null) ||
+            die "虚拟化环境检测失败。"
+
+        echo "$VIRT" | grep -qx lxc ||
+            die "当前环境不是 LXC，禁止运行本脚本。"
+
+    elif command -v systemd-detect-virt >/dev/null 2>&1; then
+        VIRT=$(systemd-detect-virt 2>/dev/null || true)
+
+        [ "$VIRT" = "lxc" ] ||
+            die "当前虚拟化类型：${VIRT:-未知}，禁止运行本脚本。"
+
+    elif [ -r /proc/1/environ ]; then
+        tr '\000' '\n' < /proc/1/environ |
+            grep -qx 'container=lxc' ||
+            die "无法确认当前环境为 LXC，禁止运行本脚本。"
+
+    else
+        die "无法检测虚拟化环境，禁止运行本脚本。"
+    fi
+
+    echo "虚拟化类型：LXC"
+}
+
 print_help() {
+    echo
     echo "========================================"
     echo "LXC Debian / Alpine 纯净重装工具"
     echo "========================================"
@@ -42,11 +74,12 @@ print_help() {
 
 confirm() {
     while true; do
-        printf '%s（yes/y 确认，no/n 取消）：' "$1"
+        printf '%s（回车/yes/y 确认，no/n 取消）[yes]：' "$1"
         read -r ans </dev/tty || return 1
+
         case "$ans" in
-            yes|y|YES|Y) return 0 ;;
-            no|n|NO|N) return 1 ;;
+            ""|[Yy]|[Yy][Ee][Ss]) return 0 ;;
+            [Nn]|[Nn][Oo]) return 1 ;;
             *) echo "输入错误，请重新输入。" ;;
         esac
     done
@@ -92,7 +125,6 @@ apt_minimal() {
 }
 
 check_system() {
-    [ "$(id -u)" = 0 ] || die "请使用 root 权限运行。"
     [ ! -e "$WORK" ] && [ ! -L "$WORK" ] ||
         die "/x 已存在，请检查后重新运行。"
 
@@ -149,6 +181,7 @@ EOF
 }
 
 install_requirement() {
+    echo
     echo "正在安装必要依赖……"
 
     if [ "$SOURCE" = alpine ]; then
@@ -160,17 +193,20 @@ install_requirement() {
         apt_minimal install -y \
             virt-what curl ca-certificates tar xz-utils \
             iproute2 busybox-static
+
         apt-get clean
         rm -rf /var/lib/apt/lists/*
     fi
 
     VIRT=$(virt-what) || die "虚拟化检测失败。"
-    echo "$VIRT" | grep -qx lxc ||
-        die "本脚本仅支持 LXC。"
 
-    echo "虚拟化类型：LXC"
+    echo "$VIRT" | grep -qx lxc ||
+        die "LXC 二次检测未通过，禁止继续执行。"
+
+    echo "LXC 二次检测通过。"
 
     STATIC_BB=""
+
     for p in /bin/busybox.static /usr/bin/busybox.static \
              /bin/busybox /usr/bin/busybox; do
         [ -x "$p" ] || continue
@@ -192,6 +228,7 @@ install_requirement() {
 }
 
 select_image() {
+    echo
     echo "正在获取官方镜像列表……"
 
     index=$(curl -fsSL "$SERVER/meta/1.0/index-system") ||
@@ -245,6 +282,7 @@ select_image() {
     [ "$DISK_KIB" -ge "$((min * 1024))" ] ||
         die "磁盘容量不足 ${min} MiB，禁止执行 $SOURCE → $TARGET。"
 
+    echo
     echo "目标系统：$TARGET $RELEASE"
     echo "磁盘容量检查通过。"
     echo "镜像地址：$URL"
@@ -254,6 +292,7 @@ download_rootfs() {
     mkdir "$WORK"
     CREATED=1
 
+    echo
     echo "正在下载并解压系统镜像……"
 
     mkfifo "$WORK/download.pipe"
@@ -261,7 +300,8 @@ download_rootfs() {
     DOWNLOAD_PID=$!
 
     if tar --numeric-owner -xJpf "$WORK/download.pipe" -C "$WORK"; then
-        wait "$DOWNLOAD_PID" || die "镜像下载失败。"
+        wait "$DOWNLOAD_PID" ||
+            die "镜像下载失败。"
     else
         die "镜像解压失败，请检查磁盘空间。"
     fi
@@ -279,11 +319,13 @@ download_rootfs() {
     cp "$STATIC_BB" "$WORK/.reinstall/busybox"
     chmod 700 "$WORK/.reinstall/busybox"
 
-    # 在空 chroot 内验证 BusyBox 不依赖动态链接库。
+    # 验证 BusyBox 可以脱离动态链接库独立运行。
     mkdir "$WORK/.reinstall/test"
     cp "$WORK/.reinstall/busybox" "$WORK/.reinstall/test/busybox"
+
     chroot "$WORK/.reinstall/test" /busybox true ||
         die "BusyBox 不是可独立运行的静态程序。"
+
     rm -rf "$WORK/.reinstall/test"
 
     echo "镜像解压完成。"
@@ -291,6 +333,7 @@ download_rootfs() {
 }
 
 save_ssh() {
+    echo
     echo "正在迁移 SSH 登录凭证……"
 
     hash=$(awk -F: '$1=="root"{print $2}' /etc/shadow)
@@ -301,9 +344,11 @@ save_ssh() {
 
     (
         umask 077
+
         awk -F: -v OFS=: -v h="$hash" '
             $1=="root"{$2=h} 1
         ' "$WORK/etc/shadow" > "$WORK/etc/shadow.new"
+
         cat "$WORK/etc/shadow.new" > "$WORK/etc/shadow"
         rm -f "$WORK/etc/shadow.new"
     )
@@ -345,6 +390,7 @@ save_ssh() {
 }
 
 save_network() {
+    echo
     echo "正在迁移网络配置……"
 
     DEV=$(ip -o addr show scope global |
@@ -359,10 +405,12 @@ save_network() {
 
     IP4=$(ip -o -4 addr show dev "$DEV" scope global |
         awk '{print $4}')
+
     IP6=$(ip -o -6 addr show dev "$DEV" scope global |
         awk '!/ temporary | tentative | deprecated /{print $4}')
 
-    [ -n "$IP4$IP6" ] || die "未检测到有效 IP 地址。"
+    [ -n "$IP4$IP6" ] ||
+        die "未检测到有效 IP 地址。"
 
     mkdir -p "$WORK/etc/network"
 
@@ -419,13 +467,16 @@ save_network() {
         if [ -n "$IP4" ]; then
             echo "nameserver 1.1.1.1" >> "$WORK/etc/resolv.conf"
         fi
+
         if [ -n "$IP6" ]; then
             echo "nameserver 2606:4700:4700::1111" >> "$WORK/etc/resolv.conf"
         fi
     fi
 
     echo localhost > "$WORK/etc/hostname"
-    printf '127.0.0.1 localhost\n::1 localhost\n' > "$WORK/etc/hosts"
+
+    printf '127.0.0.1 localhost\n::1 localhost\n' \
+        > "$WORK/etc/hosts"
 
     mkdir -p "$WORK/tmp"
     chmod 1777 "$WORK/tmp"
@@ -451,6 +502,7 @@ cd /
 echo "旧系统已替换。"
 df -h /
 
+echo
 echo "正在安装 SSH 和网络组件……"
 
 if [ "$TARGET" = alpine ]; then
@@ -533,6 +585,12 @@ echo "SSH 端口：$PORT"
 echo "SSH 密码：保留原密码哈希"
 echo
 
+if awk '$5=="/x" || index($5,"/x/")==1{f=1}
+    END{exit !f}' /proc/self/mountinfo; then
+    echo "错误：/x 存在挂载点，禁止删除。"
+    exit 1
+fi
+
 rm -rf /x
 
 df -h /
@@ -541,6 +599,7 @@ sync
 trap - EXIT
 
 echo "正在重启系统……"
+
 reboot -f || {
     echo "自动重启失败，请通过宿主机或商家面板重启。"
     exit 1
@@ -565,6 +624,7 @@ trap 'echo "系统替换失败，请勿重启。"' EXIT
 
 cd /
 
+echo
 echo "正在删除旧系统，请勿中断……"
 
 for p in /* /.[!.]* /..?*; do
@@ -613,6 +673,7 @@ SWITCH
 }
 
 main() {
+    check_lxc
     print_help
     check_system
     check_mounts
@@ -630,6 +691,7 @@ main() {
     echo "当前系统：$SOURCE"
     echo "目标系统：$TARGET $RELEASE"
     echo "磁盘容量：$((DISK_KIB / 1024)) MiB"
+    echo "主机名：localhost"
     echo "SSH 用户：root"
     echo "SSH 端口：$PORT"
     echo "SSH 密码：保留原密码哈希"
@@ -639,8 +701,14 @@ main() {
     echo "DNS："
     cat "$WORK/etc/resolv.conf"
     echo
+    echo "警告：旧系统数据将被永久删除。"
+    echo "重装完成后将自动重启。"
+    echo
 
-    confirm "确认永久删除旧系统并执行重装" || exit 0
+    if ! confirm "确认执行重装"; then
+        echo "已取消重装。"
+        exit 0
+    fi
 
     replace_os
 }
