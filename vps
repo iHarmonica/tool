@@ -1,3 +1,23 @@
+# 创建 TG Bot：在 Telegram 找 @BotFather，发送 /newbot，按提示拿到 Bot Token（格式如 123456789:ABCdef...）。
+# 获取接收提醒的 chat_id：
+#    私聊给自己：先给你刚建的 Bot 发一条任意消息，然后访问（<你的TOKEN>整个替换，包括<>）：https://api.telegram.org/bot<你的TOKEN>/getUpdates
+#        例如：https://api.telegram.org/bot123456789:AAHdqTcvCH1vGWJxfSeofSAs0K5PALDsaw/getUpdates
+#    发到频道：把 Bot 拉进频道并设为管理员，频道 ID 同样从 getUpdates（或转发一条频道消息给 @userinfobot）获取。
+# 接入脚本（Python 零第三方依赖）,完善下面过滤后，保存为 stockping_tg.py
+# 前台试跑：
+#    export TG_BOT_TOKEN="你的_BOT_TOKEN"
+#    export TG_CHAT_ID="你的_CHAT_ID"
+#    python3 stockping_tg.py
+# 后台运行：apt update && apt install -y tmux
+# tmux new -s sp
+# 脱离会话（让它在后台继续跑）：
+# 先按 Ctrl + b，松开后再按 d。
+# 验证：回到普通终端提示符；此时即使你直接关掉 SSH 客户端，脚本仍在后台运行。
+# 以后想回来查看输出或改配置：
+# 重新连上 SSH 后执行 tmux attach -t sp 即可回到画面。
+# 想停掉脚本：在里面按 Ctrl + C，改完脚本再重新 python3 stockping_tg.py。
+
+
 import json
 import os
 import time
@@ -16,8 +36,8 @@ TG_CHAT_ID = os.getenv("TG_CHAT_ID", "你的_CHAT_ID")
 STREAM_FILTER = "type=restock"
 
 # 客户端精细过滤（按需改；留空/None 表示不过滤）
-WATCH_MERCHANTS = {"aaitr", "lowendrack", "resiux", "zoro"}          # 例如 {"dmit", "vmiss"}，留空则不额外卡商家
-KEYWORDS = []  # 在产品名/规格/商家名里模糊匹配（小写），留空则推全部，，，，，              
+WATCH_MERCHANTS = {"aaitr", "lowendrack", "resiux", "zoro"}          # 例如 {"dmit", "vmiss"}，留空则不额外卡商家： = set()
+KEYWORDS = []  # 在产品名/规格/商家名里模糊匹配（小写），留空则推全部，["hkg", "lax", "pro"]
 MAX_PRICE_USD = None              # 例如 50.0，只推价格 <= 50 且币种为 USD 的（拿不到价格的会放行，按需调整）
 # ====================
 
