@@ -1,6 +1,7 @@
 # 不适用于独立服务器，本脚本为 cloud 内核，独立服务器需要标准内核
 # 适用于 SSH 22 端口可用的 kexec 方式重装，SSH 非 22 端口，需使用 reinstall-non22.sh 脚本
 # grub /dev/nvme0n1
+# kurun grub /dev/vda
 
 #!/bin/bash
 
