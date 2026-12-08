@@ -36,6 +36,7 @@ TG_CHAT_ID = os.getenv("TG_CHAT_ID", "你的_CHAT_ID")
 STREAM_FILTER = "type=restock"
 
 # 客户端精细过滤（按需改；留空/None 表示不过滤）
+# WATCH_MERCHANTS = set()    # 不过滤商家
 WATCH_MERCHANTS = {"aaitr", "lowendrack", "resiux", "zoro"}          # 例如 {"dmit", "vmiss"}，留空则不额外卡商家： = set()
 KEYWORDS = []  # 在产品名/规格/商家名里模糊匹配（小写），留空则推全部，["hkg", "lax", "pro"]
 MAX_PRICE_USD = None              # 例如 50.0，只推价格 <= 50 且币种为 USD 的（拿不到价格的会放行，按需调整）
