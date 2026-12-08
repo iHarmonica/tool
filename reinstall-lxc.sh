@@ -1,7 +1,7 @@
 
 #!/bin/sh
 # LXC Debian / Alpine 纯净重装脚本
-# 基于 LloydAsp/OsMutation 的重装思路改进
+# 仅适用于 uzumaru，别的lxc不适用
 # License: GPLv3
 
 set -e
