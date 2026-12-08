@@ -1,5 +1,5 @@
-# 适用于 SSH 22 端口可用的 kexec 方式重装，SSH 非 22 端口，需使用 reinstall-non22.sh 脚本
-# grub /dev/nvme0n1
+# 适用于 SSH 22 端口可用的独立服务器重装系统，不实用 cloud 内核，使用标准内核
+# grub /dev/sda
 
 #!/bin/bash
 
@@ -148,7 +148,7 @@ while true; do
     echo
     echo "请选择安装器网络配置方式："
     echo "1. DHCP / 自动网络配置 [适用于大多数，包括阿里云/AWS]"
-    echo "2. 静态 IPv4 [PSYCHZ服务器选DHCP不行，静态IPv4也不行]"
+    echo "2. 静态 IPv4 [PSYCHZ服务器选静态IPv4]"
     echo "3. 静态 IPv6 [适用于IPv6网络，如Kumo/BIGLOBE]"
     echo "0. 退出"
     echo
