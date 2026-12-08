@@ -95,7 +95,7 @@ if [[ -z "$DNS" && -f /run/systemd/resolve/resolv.conf ]]; then
 fi
 
 if [[ -z "$DNS" ]]; then
-    DNS="1.1.1.1 8.8.8.8"
+    DNS="1.1.1.1 1.0.0.1"
     echo "未检测到可用的 IPv4 DNS，将使用公共 DNS。"
 fi
 
