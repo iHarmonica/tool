@@ -2,6 +2,7 @@
 # 适用于 SSH 22 端口可用的 kexec 方式重装，SSH 非 22 端口，需使用 reinstall-non22.sh 脚本
 # grub /dev/nvme0n1
 # kurun grub /dev/vda 安全完cloud内核：727MB（保号一个旧内核，删除旧内核后：672MB）
+# Cloudnium grub /dev/sda
 
 #!/bin/bash
 
