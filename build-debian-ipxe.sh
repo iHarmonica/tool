@@ -19,8 +19,8 @@ done
 echo "新系统 SSH 端口：${SSH_PORTS[*]}"
 
 # 隐藏输入，使用 SHA-512 crypt 哈希，不将明文写入 preseed。
-read -rsp '请输入新系统 root 密码（至少12字符；仅用于目标 ECS）：' ROOT_PASSWORD; echo
-[ "${#ROOT_PASSWORD}" -ge 12 ] || { echo '密码太短'; exit 1; }
+read -rsp '请输入新系统 root 密码（至少8字符；仅用于目标 ECS）：' ROOT_PASSWORD; echo
+[ "${#ROOT_PASSWORD}" -ge 8 ] || { echo '密码太短'; exit 1; }
 ROOT_HASH=$(printf '%s\n' "$ROOT_PASSWORD" | openssl passwd -6 -stdin)
 unset ROOT_PASSWORD
 
