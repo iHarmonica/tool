@@ -196,6 +196,10 @@ expected=$(sed -n '1p' /scripts/disk-expected)
 [ "$(cat /sys/class/block/${disk##*/}/size)" = "$expected" ] || stop 'Disk size mismatch; installation stopped.'
 [ ! -d /sys/firmware/efi ] || stop 'UEFI detected; installation stopped.'
 [ "$(cat /sys/class/block/${disk##*/}/queue/logical_block_size)" = 512 ] || stop 'Sector size mismatch; installation stopped.'
+# 清除磁盘头尾各 1 MiB。
+dd if=/dev/zero of="$disk" bs=512 count=2048 || stop 'Cannot clear disk header.'
+dd if=/dev/zero of="$disk" bs=512 seek=$((expected - 2048)) count=2048 || stop 'Cannot clear disk tail.'
+sync
 # 同一个整盘设备用于分区及 GRUB，而不是某个分区。
 debconf-set partman-auto/disk "$disk" || stop 'Cannot set disk.'
 debconf-set grub-installer/bootdev "$disk" || stop 'Cannot set GRUB disk.'
