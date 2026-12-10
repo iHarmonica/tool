@@ -84,6 +84,14 @@ mkdir initrd
 cd initrd
 gzip -dc ../initrd.gz | cpio -idm --quiet
 
+# 跳过低内存交互警告，避免安装器在启动 SSH 服务之前暂停。
+# 保留 Debian 官方低内存运行机制，仅跳过警告交互。
+LOWMEM=$(find . -name S38lowmemwarn -type f -print -quit)
+
+if [[ -n "$LOWMEM" ]]; then
+    sed -i 's/lowmem_debconf lowmem\/low.*/:/' "$LOWMEM"
+fi
+
 # 写入安装器预配置；不设置自动分区规则。
 cat > preseed.cfg <<'EOF'
 # 安装器语言和键盘。
