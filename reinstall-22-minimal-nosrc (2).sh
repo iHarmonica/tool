@@ -65,7 +65,7 @@ PUBLIC6=$(curl -6 --noproxy '*' -fsS --connect-timeout 4 --max-time 8 https://ap
 [[ $PUBLIC6 == *:* && $PUBLIC6 =~ ^[0-9a-fA-F:]+$ ]] || PUBLIC6=
 printf '公网 IPv4: %s\n公网 IPv6: %s\n' "${PUBLIC4:-未检测到}" "${PUBLIC6:-未检测到}"
 # 选择自动配置、静态 IPv4 或静态 IPv6；无效参数直接退出。
-printf '1. DHCP / 自动配置\n2. 静态 IPv4\n3. 静态 IPv6\n'
+printf '1. DHCP / 自动配置[大厂云：阿里云/AWS]\n2. 静态 IPv4[VPS/服务器]\n3. 静态 IPv6[Kumo/BIGLOBE]\n'
 read -rp '请选择 [1-3]：' CHOICE
 case "$CHOICE" in
     1) NETWORK_MODE=dhcp; SSH_HOST=${PUBLIC4:-$PUBLIC6} ;;
