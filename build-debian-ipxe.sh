@@ -101,8 +101,6 @@ stop() { echo "$*" >/dev/console; while :; do sleep 3600; done; }
 set -- $(list-devices disk)
 [ "$#" = 1 ] || stop 'Disk count mismatch; installation stopped.'
 disk=$1
-sectors=$(cat /sys/class/block/${disk##*/}/size)
-[ "$sectors" -ge 1953125 ] && [ "$sectors" -le 2097152 ] || stop 'Expected a single 1 GB / 1 GiB disk.'
 [ ! -d /sys/firmware/efi ] || stop 'UEFI detected; installation stopped.'
 [ "$(cat /sys/class/block/${disk##*/}/queue/logical_block_size)" = 512 ] || stop 'Sector size mismatch; installation stopped.'
 # 同一个整盘设备用于分区及 GRUB，而不是某个分区。
