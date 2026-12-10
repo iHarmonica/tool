@@ -344,12 +344,8 @@ gzip -t initrd-custom.gz
 kexec -l linux --initrd=initrd-custom.gz --append="auto=true priority=critical"
 # 确认内核已成功加载，避免加载失败后继续执行。
 test "$(cat /sys/kernel/kexec_loaded)" = 1
-# 显示安装完成后的 root 登录地址，而非 SSH Installer。
-echo "安装完成后：ssh -p 22 root@${SSH_HOST:-服务器IP}"
-if [[ $NETWORK_MODE == dhcp && -n $PUBLIC4 && -n $PUBLIC6 ]]; then
-    echo "IPv6: ssh -6 -p 22 root@$PUBLIC6"
-fi
-echo '公网出口 IP 不保证入站可达；安装期间请通过控制台观察。'
+# ==================== 安装提示 ====================
+echo '全自动安装即将开始，请等待约5分钟，安装完成后使用 root 用户登录系统。'
 # 将缓存写入磁盘，立即切换至安装器。
 sync
 kexec -e
