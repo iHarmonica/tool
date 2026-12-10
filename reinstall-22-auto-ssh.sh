@@ -106,8 +106,8 @@ SECTORS=$(cat "/sys/class/block/${DISK##*/}/size")
 [[ $SECTORS -lt 4294967296 && $(blockdev --getss "$DISK") = 512 ]] || { echo '磁盘不符合本脚本 MBR 限制；停止安装。'; exit 1; }
 printf '警告：将永久清空 %s（Legacy BIOS / dos / 单根分区），不会保留任何数据。\n' "$DISK"
 # 隐藏输入，使用 SHA-512 crypt 哈希，不将明文写入 preseed。
-read -rsp '请输入新系统 root 密码（至少12字符；输入后将自动清盘）：' ROOT_PASSWORD; echo
-[ "${#ROOT_PASSWORD}" -ge 12 ] || { echo '密码太短'; exit 1; }
+read -rsp '请输入新系统 root 密码（至少8字符；输入后将自动清盘）：' ROOT_PASSWORD; echo
+[ "${#ROOT_PASSWORD}" -ge 8 ] || { echo '密码太短'; exit 1; }
 ROOT_HASH=$(printf '%s\n' "$ROOT_PASSWORD" | openssl passwd -6 -stdin)
 unset ROOT_PASSWORD
 
