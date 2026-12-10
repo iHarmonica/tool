@@ -95,8 +95,8 @@ for port in "${EXTRA_PORTS[@]}"; do
 done
 echo "新系统 SSH 端口：${SSH_PORTS[*]}"
 
-# 仅支持单块可见磁盘，避免误清数据盘、RAID 或多盘服务器。
-mapfile -t DISKS < <(lsblk -dnpo NAME,TYPE | awk '$2=="disk" {print $1}')
+# 仅支持单块可见磁盘，避免误清数据盘、RAID 或多盘服务器。同时排除了zram。
+mapfile -t DISKS < <(lsblk -dnpo NAME,TYPE | awk '$2=="disk" && $1 !~ /^\/dev\/zram[0-9]+$/ {print $1}')
 [ "${#DISKS[@]}" = 1 ] || { echo '必须只有一块可见磁盘；停止安装。'; exit 1; }
 DISK=${DISKS[0]}
 # 记录磁盘容量（512 字节扇区数），安装器再次核对。
