@@ -1,6 +1,7 @@
 #!/bin/bash
 # Debian 13 amd64：独立服务器 / KVM VPS 自动检测网络重装，无人值守自动清盘安装。
 # 执行后自动清盘安装并重启；不适用于 LXC。
+# 增加 131-145 行：VPS 不自动安装 QEMU Guest Agent 和 Intel/AMD CPU 微码
 
 # 任一命令失败立即停止，管道中的错误也不忽略。
 set -eo pipefail
@@ -126,6 +127,15 @@ curl -fLO "$URL/initrd.gz"
 mkdir initrd
 cd initrd
 gzip -dc ../initrd.gz | cpio -idm --quiet
+
+# VPS 不自动安装 QEMU Guest Agent 和 Intel/AMD CPU 微码
+# 独立物理服务器保持 Debian 官方默认行为
+if [[ "$KERNEL" == "linux-image-cloud-amd64" ]]; then
+    sed -i \
+        -e 's|apt-install --with-recommends qemu-guest-agent .*|log "Skipping qemu-guest-agent"|' \
+        -e 's|^if \[ -s /tmp/microcode.list \]; then$|if false; then|' \
+        usr/lib/finish-install.d/08hw-detect
+fi
 
 # 沿用原版低内存警告处理，避免自动安装启动时等待交互。
 # 不关闭低内存检测，也不能解决实际内存不足。
