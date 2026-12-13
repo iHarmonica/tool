@@ -1,7 +1,7 @@
 #!/bin/bash
 # Debian 13 amd64：独立服务器 / KVM VPS 自动检测网络重装，无人值守自动清盘安装。
 # 执行后自动清盘安装并重启；不适用于 LXC。
-# 增加 131-145 行：VPS 不自动安装 QEMU Guest Agent 和 Intel/AMD CPU 微码
+# 增加 131-145 行：通过检测是否 cloud 内核：VPS 不自动安装 QEMU Guest Agent 和 Intel/AMD CPU 微码，服务器则安装微码
 
 # 任一命令失败立即停止，管道中的错误也不忽略。
 set -eo pipefail
