@@ -1,7 +1,7 @@
 #!/bin/bash
-# Debian 13 amd64：独立服务器 / KVM VPS 自动检测网络重装，无人值守自动清盘安装。
+# Debian 13 amd64：独立服务器 / KVM VPS 自动检测网络重装，无人值守自动清盘安装。适用于各种端口。
 # 执行后自动清盘安装并重启；不适用于 LXC。
-# 增加 131-145 行：通过检测是否 cloud 内核：VPS 不自动安装 QEMU Guest Agent 和 Intel/AMD CPU 微码，服务器则安装微码
+# 增加 131-145 行：通过检测是否 cloud 内核：VPS 不自动安装 QEMU Guest Agent 和 Intel/AMD CPU 微码，服务器则安装微码。
 
 # 任一命令失败立即停止，管道中的错误也不忽略。
 set -eo pipefail
@@ -86,14 +86,38 @@ case "${SERVER,,}" in
 esac
 echo "目标系统内核：$KERNEL"
 
+# ==================== 下面是老代码 ====================
 # SSH 始终监听 22，可额外指定多个端口（空格分隔）。
-read -rp '请输入额外 SSH 端口（空格分隔，回车仅使用22）：' -a EXTRA_PORTS
-SSH_PORTS=(22)
-for port in "${EXTRA_PORTS[@]}"; do
+# read -rp '请输入额外 SSH 端口（空格分隔，回车仅使用22）：' -a EXTRA_PORTS
+# SSH_PORTS=(22)
+# for port in "${EXTRA_PORTS[@]}"; do
+#     [[ $port =~ ^[0-9]{1,5}$ ]] && (( 10#$port >= 1 && 10#$port <= 65535 )) || { echo "无效 SSH 端口：$port"; exit 1; }
+#     port=$((10#$port))
+#     [[ " ${SSH_PORTS[*]} " == *" $port "* ]] || SSH_PORTS+=("$port")
+# done
+# echo "新系统 SSH 端口：${SSH_PORTS[*]}"
+# ==================== 上面是老代码 ====================
+
+# ==================== SSH 端口检测与设置 ====================
+# 检测当前系统 SSH 端口，仅供参考。
+CURRENT_PORTS=$(sshd -T 2>/dev/null |
+    awk '$1=="port" && !seen[$2]++ {print $2}' |
+    paste -sd ' ' - || true)
+
+echo "当前系统 SSH 端口：${CURRENT_PORTS:-未检测到}"
+
+# 手动设置新系统 SSH 端口，回车默认22。
+read -rp '请输入新系统 SSH 端口（空格分隔，回车默认22）：' -a INPUT_PORTS
+
+[ "${#INPUT_PORTS[@]}" -gt 0 ] || INPUT_PORTS=(22)
+
+SSH_PORTS=()
+for port in "${INPUT_PORTS[@]}"; do
     [[ $port =~ ^[0-9]{1,5}$ ]] && (( 10#$port >= 1 && 10#$port <= 65535 )) || { echo "无效 SSH 端口：$port"; exit 1; }
     port=$((10#$port))
     [[ " ${SSH_PORTS[*]} " == *" $port "* ]] || SSH_PORTS+=("$port")
 done
+
 echo "新系统 SSH 端口：${SSH_PORTS[*]}"
 
 # 仅支持单块可见磁盘，避免误清数据盘、RAID 或多盘服务器。同时排除了zram。
@@ -375,7 +399,8 @@ kexec -l linux --initrd=initrd-custom.gz --append="auto=true priority=critical"
 # 确认内核已成功加载，避免加载失败后继续执行。
 test "$(cat /sys/kernel/kexec_loaded)" = 1
 # ==================== 安装提示 ====================
-echo '全自动安装即将开始，请等待约5分钟，安装完成后使用 root 用户登录系统。'
+echo '全自动安装即将开始，请等待约2-20分钟，安装完成后使用 root 用户登录系统。'
+echo "新系统 SSH 监听端口：${SSH_PORTS[*]}"
 # 将缓存写入磁盘，立即切换至安装器。
 sync
 kexec -e
