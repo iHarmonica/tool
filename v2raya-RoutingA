@@ -1,0 +1,46 @@
+default: SPTel
+
+# 【SPTel 分流】【强制走新加坡】
+domain(geosite:cloudflare, geosite:google, geosite:meta, geosite:microsoft, geosite:tiktok) -> SPTel
+
+# 【香港分流】【GMGN 和 Frontrun】
+domain(gmgn.ai, gmgnstatic.com, rillwallet.com, embed.insightx.network) -> HK
+domain(frontrun.pro, turnkey.com, auraboost.wtf, flashblock.trade, astralane.io, 0slot.trade, flashrpc.com, blxrbdn.com, nodereal.io, 48.club, blockrazor.builders, dexscreener.com, jup.ag) -> HK
+
+# 【StarHub 分流】【VPS 相关论坛网站等】
+domain(nodeimage.com, nodeseek.com, nodeseek.org, seek.li, nodequality.com, ibsgss.uk) -> starhub
+domain(idcflare.com, linux.do, nodeloc.com, v2ex.com, naixi.net, shuzijumin.com, txrjy.com, ithome.com) -> starhub
+domain(aaitr.com, acebgp.com, aethercloud.io, cloudnium.net, dmit.io, fachost.cloud, foxnet.io, haishansx.com, kyoa.de, kubecore.net, kumocloud.in, lazycat.wiki, lowendrack.com, moonvm.com) -> starhub
+domain(naiyun.net, nexkr.sh, nodes.best, psychz.net, residential-service.com, resiux.com, sableservers.com, shlii.io, tamago.network, uzuma.ru, vpc.kr, vps.cat, zorocloud.com) -> starhub
+domain(cnip.my.id, dogvps.com, meowimg.com, meowvps.com, pickmyvps.com, vpsdeer.com, vpslabs.com, vpstarter.com, zstaticcdn.com) -> starhub
+domain(bingon.top, cloudcpp.com, gljlw.com, keycloud.me, mail.tm, nameslink.com, twitterapi.io, poa.nz, vocalremover.org) -> starhub
+domain(bricksub.com, hibabyfunbox.com, price.com.hk, yqiyi.com, yuyibuygame.com, kyzroaming.com) -> starhub
+domain(cloudflareinsights.com, us.ci, eu.org) -> starhub
+
+# 【BIGLOBE 分流】【IP 检测网站】[其中 ip.skk.moe 因为主站在 Cloudflare 上，所以 Cloudflare 检测走了代理]
+# domain(abuseipdb.com, browserleaks.com, cip.cc, cleanip.io, dnsleaktest.com, ident.me) -> BIGLOBE
+# domain(ip.chinaz.com, ip.cn, ip.cx, ip.sb, net.coffee, skk.moe, ip-api.com, ip111.cn, ip138.com, ip38.com, ip2location.io, ip2proxy.com, ipapi.co) -> BIGLOBE
+# domain(ipcheck.ing, ipdata.co, ipecho.net, ipfinal.com, ipify.org, iping.cc, ipip.la, ipip.net, ipinfo.cv, ipinfo.io, iplark.com, ipleak.net, ippure.com, ipqualityscore.com) -> BIGLOBE
+# domain(ipregistry.co, ipspot.org, ipsuper.com, ipw.cn, ifconfig.co, ifconfig.me, itdog.cn, myip.com, ping0.cc, scamalytics.com, whoer.com,whoer.net) -> BIGLOBE
+# domain(bash.ws, surfsharkdns.com, ipapi.is, bigdatacloud.net, geojs.io) -> BIGLOBE
+# domain(cucc.me) -> BIGLOBE
+
+# 【BIGLOBE 分流】【日本网站】
+domain(domain:jp, geosite:abema, geosite:dmm, geosite:niconico, geosite:pixiv, geosite:rakuten, geosite:tokyo-sports, geosite:tokyo-toshokan) -> BIGLOBE
+domain(jp.mercari.com, l-tike.com, tscubic.com) -> BIGLOBE
+
+# 【直连】【国内网站，原则：用的比较多的，流量大的，可有可无的不用添加直连。尽量不要用“类”来分流，iqiyi 不要直连，会泄露 DNS】
+# domain(geosite:58tongcheng, geosite:acfun, geosite:amap, geosite:baidu, geosite:bilibili, geosite:cctv, geosite:chinamobile, geosite:chinatelecom, geosite:chinaunicom, geosite:douyin, geosite:jd) -> direct
+# domain(geosite:kugou, geosite:kuwo, geosite:meituan, geosite:mihoyo-cn, geosite:netease, geosite:pinduoduo, geosite:sina, geosite:smzdm, geosite:tencent-games, geosite:xiaohongshu) -> direct
+# domain(geosite:category-ai-cn, geosite:category-bank-cn, geosite:category-cdn-cn, geosite:category-documents-cn, geosite:category-education-cn) -> direct
+# domain(geosite:category-ai-cn, geosite:category-bank-cn, geosite:category-cdn-cn, geosite:category-documents-cn, geosite:category-education-cn, geosite:category-entertainment-cn) -> direct
+# domain(geosite:category-games-cn, geosite:category-media-cn, geosite:category-mooc-cn, geosite:category-netdisk-cn) -> direct
+# domain(anjuke.com, dongchedi.com) -> direct
+
+# 【AWS SG 分流】
+domain(domain:chigua.com) -> sg
+
+# 【直连】【局域网/私有地址强制直连】【放在最开头】【似乎不写也没什么问题】
+# domain(geosite:private) -> direct
+# ip(geoip:private) -> direct
+# ip(10.0.0.0/8, 127.0.0.0/8, 192.168.0.0/16) -> direct
