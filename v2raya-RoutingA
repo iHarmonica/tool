@@ -8,14 +8,14 @@ domain(gmgn.ai, gmgnstatic.com, rillwallet.com, embed.insightx.network) -> HK
 domain(frontrun.pro, turnkey.com, auraboost.wtf, flashblock.trade, astralane.io, 0slot.trade, flashrpc.com, blxrbdn.com, nodereal.io, 48.club, blockrazor.builders, dexscreener.com, jup.ag) -> HK
 
 # 【StarHub 分流】【VPS 相关论坛网站等】
-domain(nodeimage.com, nodeseek.com, nodeseek.org, seek.li, nodequality.com, ibsgss.uk) -> starhub
-domain(idcflare.com, linux.do, nodeloc.com, v2ex.com, naixi.net, shuzijumin.com, txrjy.com, ithome.com) -> starhub
-domain(aaitr.com, acebgp.com, aethercloud.io, cloudnium.net, dmit.io, fachost.cloud, foxnet.io, haishansx.com, kyoa.de, kubecore.net, kumocloud.in, lazycat.wiki, lowendrack.com, moonvm.com) -> starhub
-domain(naiyun.net, nexkr.sh, nodes.best, psychz.net, residential-service.com, resiux.com, sableservers.com, shlii.io, tamago.network, uzuma.ru, vpc.kr, vps.cat, zorocloud.com) -> starhub
-domain(cnip.my.id, dogvps.com, meowimg.com, meowvps.com, pickmyvps.com, vpsdeer.com, vpslabs.com, vpstarter.com, zstaticcdn.com) -> starhub
-domain(bingon.top, cloudcpp.com, gljlw.com, keycloud.me, mail.tm, nameslink.com, twitterapi.io, poa.nz, vocalremover.org) -> starhub
-domain(bricksub.com, hibabyfunbox.com, price.com.hk, yqiyi.com, yuyibuygame.com, kyzroaming.com) -> starhub
-domain(cloudflareinsights.com, us.ci, eu.org) -> starhub
+domain(nodeimage.com, nodeseek.com, nodeseek.org, seek.li, nodequality.com, ibsgss.uk) -> StarHub
+domain(idcflare.com, linux.do, nodeloc.com, v2ex.com, naixi.net, shuzijumin.com, txrjy.com, ithome.com) -> StarHub
+domain(aaitr.com, acebgp.com, aethercloud.io, cloudnium.net, dmit.io, fachost.cloud, foxnet.io, haishansx.com, kyoa.de, kubecore.net, kumocloud.in, lazycat.wiki, lowendrack.com, moonvm.com) -> StarHub
+domain(naiyun.net, nexkr.sh, nodes.best, psychz.net, residential-service.com, resiux.com, sableservers.com, shlii.io, tamago.network, uzuma.ru, vpc.kr, vps.cat, zorocloud.com) -> StarHub
+domain(cnip.my.id, dogvps.com, meowimg.com, meowvps.com, pickmyvps.com, vpsdeer.com, vpslabs.com, vpstarter.com, zstaticcdn.com) -> StarHub
+domain(bingon.top, cloudcpp.com, gljlw.com, keycloud.me, mail.tm, nameslink.com, twitterapi.io, poa.nz, vocalremover.org) -> StarHub
+domain(bricksub.com, hibabyfunbox.com, price.com.hk, yqiyi.com, yuyibuygame.com, kyzroaming.com) -> StarHub
+domain(cloudflareinsights.com, us.ci, eu.org) -> StarHub
 
 # 【BIGLOBE 分流】【IP 检测网站】[其中 ip.skk.moe 因为主站在 Cloudflare 上，所以 Cloudflare 检测走了代理]
 # domain(abuseipdb.com, browserleaks.com, cip.cc, cleanip.io, dnsleaktest.com, ident.me) -> BIGLOBE
