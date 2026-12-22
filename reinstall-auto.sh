@@ -195,7 +195,7 @@ d-i base-installer/install-recommends boolean false
 d-i localechooser/supported-locales multiselect en_US.UTF-8
 # 跳过标准工具集，仅显式安装 SSH 和 CA 证书。
 d-i pkgsel/run_tasksel boolean false
-d-i pkgsel/include string bash bind9-dnsutils ca-certificates cron curl dbus gzip htop iproute2 iputils-ping less mtr-tiny openssh-server openssl procps socat sudo tar tcpdump tmux util-linux-extra vim-tiny wget zram-tools
+d-i pkgsel/include string bash bind9-dnsutils ca-certificates cron curl dbus gzip htop iproute2 iputils-ping less mtr-tiny openssh-server openssl procps rsync socat sudo tar tcpdump tmux util-linux-extra vim-tiny wget zram-tools
 # 禁止软件包使用统计，保留官方更新和安全更新。
 popularity-contest popularity-contest/participate boolean false
 d-i apt-setup/services-select multiselect security, updates
