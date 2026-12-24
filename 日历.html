@@ -1,0 +1,1350 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>高精度双月万年历与多币种工具箱</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap">
+    <!-- Lunar JavaScript Library -->
+    <script src="https://cdn.jsdelivr.net/npm/lunar-javascript@1.6.12/lunar.js"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'PingFang SC', 'Microsoft YaHei', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        *, *::before, *::after {
+            box-sizing: border-box;
+        }
+        html, body {
+            overflow-x: hidden;
+            max-width: 100vw;
+        }
+        .tabular-nums {
+            font-variant-numeric: tabular-nums;
+        }
+        /* Hide number input spin buttons for clean UI */
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+        input[type="number"] {
+            -moz-appearance: textfield;
+        }
+    </style>
+</head>
+<body class="bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen font-sans transition-colors duration-200 antialiased selection:bg-indigo-500 selection:text-white">
+
+    <div class="max-w-7xl mx-auto px-3 sm:px-5 lg:px-6 py-3 sm:py-4 space-y-3.5">
+
+        <!-- =====================================================================
+             1. TOP SECTION: Compact Dual Precision Clocks & 5-City World Strip
+             ===================================================================== -->
+        <section aria-label="高精度双时钟与世界时间" class="bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white rounded-2xl shadow-lg p-3.5 sm:p-4 border border-slate-800 relative overflow-hidden space-y-3">
+            <div class="absolute -top-24 -right-24 w-72 h-72 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <div class="absolute -bottom-24 -left-24 w-72 h-72 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+            <!-- Compact Dual Equal-Height Clocks -->
+            <div class="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-3 items-stretch">
+
+                <!-- Left: Local Precision Main Clock -->
+                <div class="min-w-0 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 flex flex-col justify-between gap-1.5">
+                    <div class="flex items-center justify-between gap-2 min-w-0">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0"></span>
+                            <span class="text-xs font-bold tracking-wider text-emerald-400 uppercase shrink-0">本地主时钟</span>
+                            <span class="text-white/20 shrink-0">|</span>
+                            <span id="mainDateText" class="text-xs sm:text-sm font-medium text-slate-300 truncate">----年--月--日 星期-</span>
+                        </div>
+                        <span id="localTzBadge" class="bg-blue-500/15 border border-blue-400/30 text-blue-300 px-2 py-0.5 rounded text-xs font-mono font-semibold shrink-0">
+                            GMT+8
+                        </span>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 min-w-0">
+                        <!-- Strictly Vertically Centered Colons -->
+                        <div class="inline-flex items-baseline font-mono tabular-nums shrink-0">
+                            <div id="mainClockHMS" class="text-3xl sm:text-4xl font-extrabold text-white inline-flex items-center leading-none">
+                                <span>00</span>
+                                <span class="inline-flex items-center justify-center leading-none px-1 text-slate-400 font-sans text-2xl sm:text-3xl">:</span>
+                                <span>00</span>
+                                <span class="inline-flex items-center justify-center leading-none px-1 text-slate-400 font-sans text-2xl sm:text-3xl">:</span>
+                                <span>00</span>
+                            </div>
+                            <span id="mainClockMS" class="text-sm sm:text-base font-bold text-emerald-400 ml-1 leading-none">.000</span>
+                        </div>
+
+                        <div class="flex items-center gap-2.5 text-[11px] text-slate-400 shrink-0">
+                            <span class="hidden sm:inline-flex items-center gap-1 text-emerald-400 font-medium">
+                                <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+                                Time.is 同步
+                            </span>
+                            <button id="calibrateBtn" type="button" class="px-2 py-0.5 rounded bg-white/10 hover:bg-white/20 text-slate-200 hover:text-white transition-colors inline-flex items-center gap-1 font-medium">
+                                <svg class="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                                校准
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Right: Custom Secondary Clock -->
+                <div class="min-w-0 bg-white/5 border border-white/10 rounded-xl px-3.5 py-2.5 flex flex-col justify-between gap-1.5">
+                    <div class="flex items-center justify-between gap-1.5 min-w-0">
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <svg class="w-3.5 h-3.5 text-indigo-400 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                            <span class="text-xs font-bold text-indigo-200">副时钟</span>
+                        </div>
+
+                        <!-- Quick Presets + Full Major Cities UTC-12 ~ UTC+14 Dropdown -->
+                        <div class="flex items-center gap-1 min-w-0 flex-1 justify-end">
+                            <button type="button" data-tz="UTC" class="sec-tz-preset px-2 py-0.5 rounded text-[11px] font-medium bg-indigo-600 text-white transition-colors shrink-0">UTC+0</button>
+                            <button type="button" data-tz="America/New_York" class="sec-tz-preset px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors shrink-0">纽约</button>
+                            <button type="button" data-tz="America/Los_Angeles" class="sec-tz-preset px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors shrink-0">洛杉矶</button>
+                            <select id="secTzSelect" aria-label="选择自定义时区" class="min-w-0 max-w-[205px] bg-slate-800 hover:bg-slate-700 text-indigo-100 border border-indigo-500/30 rounded px-2 py-0.5 text-xs font-mono outline-none focus:ring-1 focus:ring-indigo-400 cursor-pointer truncate">
+                                <option value="UTC" selected>UTC+0 (伦敦/都柏林)</option>
+                                <option value="America/New_York">纽约 · 美东 (EST/EDT)</option>
+                                <option value="America/Los_Angeles">洛杉矶 · 美西 (PST/PDT)</option>
+                                <option value="OFFSET_-12">UTC-12 (贝克岛/豪兰岛)</option>
+                                <option value="OFFSET_-11">UTC-11 (帕果帕果/纽埃)</option>
+                                <option value="OFFSET_-10">UTC-10 (檀香山/夏威夷)</option>
+                                <option value="OFFSET_-9">UTC-9 (安克雷奇/阿拉斯加)</option>
+                                <option value="OFFSET_-8">UTC-8 (洛杉矶/温哥华/西雅图)</option>
+                                <option value="OFFSET_-7">UTC-7 (丹佛/凤凰城/盐湖城)</option>
+                                <option value="OFFSET_-6">UTC-6 (芝加哥/休斯顿/墨西哥城)</option>
+                                <option value="OFFSET_-5">UTC-5 (纽约/多伦多/波士顿)</option>
+                                <option value="OFFSET_-4">UTC-4 (圣地亚哥/哈利法克斯)</option>
+                                <option value="OFFSET_-3">UTC-3 (圣保罗/布宜诺斯艾利斯)</option>
+                                <option value="OFFSET_-2">UTC-2 (南乔治亚/迪诺罗尼亚)</option>
+                                <option value="OFFSET_-1">UTC-1 (亚速尔群岛/佛得角)</option>
+                                <option value="OFFSET_0">UTC+0 (伦敦/都柏林/里斯本)</option>
+                                <option value="OFFSET_1">UTC+1 (巴黎/柏林/罗马/马德里)</option>
+                                <option value="OFFSET_2">UTC+2 (开罗/雅典/约翰内斯堡)</option>
+                                <option value="OFFSET_3">UTC+3 (莫斯科/伊斯坦布尔/利雅得)</option>
+                                <option value="OFFSET_4">UTC+4 (迪拜/阿布扎比/巴库)</option>
+                                <option value="OFFSET_5">UTC+5 (卡拉奇/塔什干/伊斯兰堡)</option>
+                                <option value="OFFSET_5.5">UTC+5:30 (新德里/孟买/加尔各答)</option>
+                                <option value="OFFSET_6">UTC+6 (达卡/阿拉木图)</option>
+                                <option value="OFFSET_7">UTC+7 (曼谷/河内/雅加达)</option>
+                                <option value="OFFSET_8">UTC+8 (北京/上海/香港/台北/新加坡)</option>
+                                <option value="OFFSET_9">UTC+9 (东京/首尔/平壤)</option>
+                                <option value="OFFSET_10">UTC+10 (悉尼/墨尔本/布里斯班)</option>
+                                <option value="OFFSET_11">UTC+11 (努美阿/所罗门群岛)</option>
+                                <option value="OFFSET_12">UTC+12 (奥克兰/惠灵顿/斐济)</option>
+                                <option value="OFFSET_13">UTC+13 (努库阿洛法/萨摩亚)</option>
+                                <option value="OFFSET_14">UTC+14 (圣诞岛/基里巴斯)</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 min-w-0">
+                        <!-- Strictly Vertically Centered Colons -->
+                        <div class="inline-flex items-baseline font-mono tabular-nums shrink-0">
+                            <div id="secClockHMS" class="text-3xl sm:text-4xl font-extrabold text-indigo-100 inline-flex items-center leading-none">
+                                <span>00</span>
+                                <span class="inline-flex items-center justify-center leading-none px-1 text-slate-400 font-sans text-2xl sm:text-3xl">:</span>
+                                <span>00</span>
+                                <span class="inline-flex items-center justify-center leading-none px-1 text-slate-400 font-sans text-2xl sm:text-3xl">:</span>
+                                <span>00</span>
+                            </div>
+                            <span id="secClockMS" class="text-sm sm:text-base font-bold text-indigo-400 ml-1 leading-none">.000</span>
+                        </div>
+
+                        <div class="text-right min-w-0">
+                            <div id="secDateText" class="text-xs sm:text-sm font-medium text-slate-300 truncate">----年--月--日 星期-</div>
+                            <div id="secTzDiff" class="text-[11px] font-mono text-indigo-300 truncate">与本地时差: --</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. WORLD CITY CLOCKS BAR: Single Horizontal 5-Column Grid with Larger Time Font -->
+            <div class="relative z-10 pt-2.5 border-t border-slate-800/80">
+                <div class="grid grid-cols-5 gap-1.5 sm:gap-2.5">
+                    <div class="min-w-0 bg-white/5 border border-white/10 rounded-xl px-2 py-2 text-center hover:border-indigo-400/40 transition-colors overflow-hidden">
+                        <div class="text-xs sm:text-sm font-semibold text-slate-200 truncate">洛杉矶</div>
+                        <div id="cityTimeLA" class="text-lg sm:text-xl md:text-2xl font-bold text-white font-mono tabular-nums my-0.5 inline-flex items-center justify-center leading-none">
+                            <span>00</span><span class="inline-flex items-center justify-center leading-none px-0.5 text-slate-400 font-sans text-sm sm:text-base">:</span><span>00</span>
+                        </div>
+                        <div id="cityDateLA" class="text-[11px] text-indigo-300/85 font-mono truncate">--/--</div>
+                    </div>
+
+                    <div class="min-w-0 bg-white/5 border border-white/10 rounded-xl px-2 py-2 text-center hover:border-indigo-400/40 transition-colors overflow-hidden">
+                        <div class="text-xs sm:text-sm font-semibold text-slate-200 truncate">纽约</div>
+                        <div id="cityTimeNY" class="text-lg sm:text-xl md:text-2xl font-bold text-white font-mono tabular-nums my-0.5 inline-flex items-center justify-center leading-none">
+                            <span>00</span><span class="inline-flex items-center justify-center leading-none px-0.5 text-slate-400 font-sans text-sm sm:text-base">:</span><span>00</span>
+                        </div>
+                        <div id="cityDateNY" class="text-[11px] text-indigo-300/85 font-mono truncate">--/--</div>
+                    </div>
+
+                    <div class="min-w-0 bg-white/5 border border-white/10 rounded-xl px-2 py-2 text-center hover:border-indigo-400/40 transition-colors overflow-hidden">
+                        <div class="text-xs sm:text-sm font-semibold text-slate-200 truncate">伦敦</div>
+                        <div id="cityTimeLON" class="text-lg sm:text-xl md:text-2xl font-bold text-white font-mono tabular-nums my-0.5 inline-flex items-center justify-center leading-none">
+                            <span>00</span><span class="inline-flex items-center justify-center leading-none px-0.5 text-slate-400 font-sans text-sm sm:text-base">:</span><span>00</span>
+                        </div>
+                        <div id="cityDateLON" class="text-[11px] text-indigo-300/85 font-mono truncate">--/--</div>
+                    </div>
+
+                    <div class="min-w-0 bg-white/5 border border-white/10 rounded-xl px-2 py-2 text-center hover:border-indigo-400/40 transition-colors overflow-hidden">
+                        <div class="text-xs sm:text-sm font-semibold text-slate-200 truncate">巴黎</div>
+                        <div id="cityTimePAR" class="text-lg sm:text-xl md:text-2xl font-bold text-white font-mono tabular-nums my-0.5 inline-flex items-center justify-center leading-none">
+                            <span>00</span><span class="inline-flex items-center justify-center leading-none px-0.5 text-slate-400 font-sans text-sm sm:text-base">:</span><span>00</span>
+                        </div>
+                        <div id="cityDatePAR" class="text-[11px] text-indigo-300/85 font-mono truncate">--/--</div>
+                    </div>
+
+                    <div class="min-w-0 bg-white/5 border border-white/10 rounded-xl px-2 py-2 text-center hover:border-indigo-400/40 transition-colors overflow-hidden">
+                        <div class="text-xs sm:text-sm font-semibold text-slate-200 truncate">东京</div>
+                        <div id="cityTimeTYO" class="text-lg sm:text-xl md:text-2xl font-bold text-white font-mono tabular-nums my-0.5 inline-flex items-center justify-center leading-none">
+                            <span>00</span><span class="inline-flex items-center justify-center leading-none px-0.5 text-slate-400 font-sans text-sm sm:text-base">:</span><span>00</span>
+                        </div>
+                        <div id="cityDateTYO" class="text-[11px] text-indigo-300/85 font-mono truncate">--/--</div>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             3. CALENDAR NAVIGATION BAR + INLINE GANZHI / ZODIAC / LUNAR DETAILS
+             ===================================================================== -->
+        <section aria-label="双月万年历" class="space-y-3.5">
+            <div class="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-3 sm:px-4 flex flex-wrap items-center justify-between gap-2.5 relative z-30">
+                <!-- Left Controls -->
+                <div class="flex flex-wrap items-center gap-2 min-w-0">
+                    <button id="todayBtn" type="button" class="px-3 py-1.5 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl shadow-sm transition-colors inline-flex items-center gap-1.5 shrink-0">
+                        <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+                        <span>回到今天</span>
+                    </button>
+
+                    <!-- Custom 10-Year Mouse-Wheel Scrollable Year Picker -->
+                    <div class="relative shrink-0" id="calYearPickerWrap">
+                        <button id="calYearPickerBtn" type="button" title="点击展开10年列表，支持鼠标滚轮上下翻年" class="bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-semibold rounded-xl px-2.5 py-1.5 inline-flex items-center gap-1.5 transition-colors border border-transparent focus:border-indigo-500">
+                            <span id="calYearPickerText" class="font-mono tabular-nums">2026年</span>
+                            <svg class="w-3.5 h-3.5 text-slate-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+                        </button>
+                        <div id="calYearPickerDropdown" class="hidden absolute left-0 mt-1.5 w-40 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-[999] overflow-hidden">
+                            <div class="px-2.5 py-1.5 bg-slate-50 dark:bg-slate-800 border-b border-slate-100 dark:border-slate-700 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
+                                <span id="calYearRangeLabel" class="font-mono font-semibold">2022–2031</span>
+                                <div class="inline-flex items-center gap-1">
+                                    <button type="button" data-step="-1" class="cal-year-step px-1.5 py-0.5 rounded bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:bg-slate-100 text-slate-700 dark:text-slate-200 font-bold leading-none" title="上翻一年">▲</button>
+                                    <button type="button" data-step="1" class="cal-year-step px-1.5 py-0.5 rounded bg-white dark:bg-slate-700 border border-slate-200 dark:border-slate-600 hover:bg-slate-100 text-slate-700 dark:text-slate-200 font-bold leading-none" title="下翻一年">▼</button>
+                                </div>
+                            </div>
+                            <div id="calYearPickerList" class="divide-y divide-slate-100 dark:divide-slate-800 select-none"></div>
+                        </div>
+                    </div>
+
+                    <!-- Prev Month / Month Select / Next Month -->
+                    <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl shrink-0">
+                        <button id="prevMonthBtn" type="button" title="上个月" class="px-2 py-0.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition-colors inline-flex items-center">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="15 18 9 12 15 6"/></svg>
+                        </button>
+                        <select id="navMonthSelect" aria-label="选择月份" class="bg-transparent text-slate-800 dark:text-slate-100 text-xs font-semibold px-1.5 py-0.5 outline-none cursor-pointer"></select>
+                        <button id="nextMonthBtn" type="button" title="下个月" class="px-2 py-0.5 rounded-lg hover:bg-white dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-medium transition-colors inline-flex items-center">
+                            <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+                        </button>
+                    </div>
+
+                    <!-- Week Start Toggle: Defaults to Sunday First -->
+                    <div class="inline-flex items-center bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-medium shrink-0">
+                        <button id="weekStartSunBtn" type="button" class="px-2.5 py-0.5 rounded-lg transition-all">周日首日</button>
+                        <button id="weekStartMonBtn" type="button" class="px-2.5 py-0.5 rounded-lg transition-all">周一首日</button>
+                    </div>
+                </div>
+
+                <!-- Right Inline Detail Bar (GanZhi, Zodiac, Lunar, Festival/Solar Term — Strictly NO 宜/忌) -->
+                <div class="flex items-center gap-2 min-w-0 max-w-full">
+                    <div class="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1 bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 rounded-xl px-3 py-1.5 text-xs">
+                        <span id="detailTodayTag" class="px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-semibold shrink-0">今天</span>
+                        <span id="detailSolarFull" class="font-bold text-slate-800 dark:text-slate-100 font-mono tabular-nums shrink-0">----/--/--</span>
+                        <span id="detailWeekdaySmall" class="text-slate-500 dark:text-slate-400 font-medium shrink-0">星期-</span>
+                        <span class="text-slate-300 dark:text-slate-600 shrink-0">|</span>
+                        <span id="detailLunarFull" class="font-semibold text-indigo-600 dark:text-indigo-400 shrink-0">农历----</span>
+                        <span class="text-slate-300 dark:text-slate-600 hidden sm:inline shrink-0">|</span>
+                        <span id="detailGanzhiZodiac" class="font-semibold text-slate-700 dark:text-slate-200 truncate">----年(--) --月 --日</span>
+                        <span id="detailFestivalBadge" class="hidden px-1.5 py-0.5 rounded bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 text-rose-600 dark:text-rose-400 font-semibold shrink-0"></span>
+                    </div>
+
+                    <button id="themeToggleBtn" type="button" title="切换深色/浅色主题" class="p-2 bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 rounded-xl hover:bg-slate-200 dark:hover:bg-slate-700 transition-colors shrink-0">
+                        <svg id="themeSunIcon" class="w-4 h-4 hidden text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
+                        <svg id="themeMoonIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 4. DUAL-MONTH PERPETUAL CALENDAR GRID -->
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- Month 1 Card -->
+                <div class="min-w-0 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 overflow-hidden">
+                    <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+                        <h2 id="calTitle1" class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 font-mono tabular-nums">
+                            <span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span>
+                            <span>----年 --月</span>
+                        </h2>
+                        <span class="text-[11px] px-2 py-0.5 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-300 font-semibold rounded-full">当前月</span>
+                    </div>
+                    <div id="calWeekHeader1" class="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-400 mb-1.5"></div>
+                    <div id="calGrid1" class="grid grid-cols-7 gap-1 text-center"></div>
+                </div>
+
+                <!-- Month 2 Card -->
+                <div class="min-w-0 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 overflow-hidden">
+                    <div class="flex items-center justify-between mb-3 pb-2 border-b border-slate-100 dark:border-slate-800">
+                        <h2 id="calTitle2" class="text-base font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2 font-mono tabular-nums">
+                            <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                            <span>----年 --月</span>
+                        </h2>
+                        <span class="text-[11px] px-2 py-0.5 bg-emerald-50 dark:bg-emerald-950/60 text-emerald-600 dark:text-emerald-300 font-semibold rounded-full">次月</span>
+                    </div>
+                    <div id="calWeekHeader2" class="grid grid-cols-7 gap-1 text-center text-xs font-semibold text-slate-400 mb-1.5"></div>
+                    <div id="calGrid2" class="grid grid-cols-7 gap-1 text-center"></div>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             5 & 6. ASYMMETRIC WORKSPACE: Narrow Date Calculator + Wide 16-Currency FX
+             ===================================================================== -->
+        <section aria-label="日期计算与多币种汇率换算" class="grid grid-cols-1 xl:grid-cols-12 gap-4 items-stretch">
+
+            <!-- 5. NARROW LEFT COLUMN (xl:col-span-4): DATE CALCULATOR -->
+            <div class="xl:col-span-4 min-w-0 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between space-y-3.5">
+                <div>
+                    <div class="flex items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800 mb-3">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <div class="w-7 h-7 rounded-lg bg-indigo-50 dark:bg-indigo-950 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><line x1="8" y1="6" x2="16" y2="6"/><line x1="16" y1="14" x2="16" y2="18"/><path d="M16 10h.01"/><path d="M12 10h.01"/><path d="M8 10h.01"/><path d="M12 14h.01"/><path d="M8 14h.01"/><path d="M12 18h.01"/><path d="M8 18h.01"/></svg>
+                            </div>
+                            <h3 class="font-bold text-slate-800 dark:text-slate-100 text-sm sm:text-base truncate">日期计算器</h3>
+                        </div>
+
+                        <div class="inline-flex bg-slate-100 dark:bg-slate-800 p-1 rounded-xl text-xs font-medium shrink-0">
+                            <button id="tabCalcOffset" type="button" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm font-semibold transition-all">天数推算</button>
+                            <button id="tabCalcInterval" type="button" class="px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all">两日期间隔</button>
+                        </div>
+                    </div>
+
+                    <!-- Mode 1: Push/Offset Date Calculation -->
+                    <div id="panelCalcOffset" class="space-y-3">
+                        <div class="space-y-1.5">
+                            <div class="flex items-center justify-between">
+                                <label class="text-xs font-semibold text-slate-500 dark:text-slate-400">起始日期 (年 / 月 / 日)</label>
+                                <button id="calcResetTodayBtn" type="button" class="text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline">设为今天</button>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <select id="offStartYear" aria-label="起始年份" class="min-w-0 w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"></select>
+                                <select id="offStartMonth" aria-label="起始月份" class="min-w-0 w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"></select>
+                                <select id="offStartDay" aria-label="起始日期" class="min-w-0 w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"></select>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">推算天数 N</label>
+                            <div class="flex gap-1.5">
+                                <input id="offDaysInput" type="number" value="1" min="0" class="min-w-0 flex-1 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-sm font-mono font-bold outline-none focus:ring-2 focus:ring-indigo-500 tabular-nums">
+                                <select id="offDirSelect" aria-label="推算方向" class="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2.5 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500 shrink-0 cursor-pointer">
+                                    <option value="after">天后</option>
+                                    <option value="before">天前</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <!-- Rule Toggle: Defaults to "往后推 N 天" -->
+                        <div class="p-2.5 bg-slate-50 dark:bg-slate-800/60 rounded-xl border border-slate-200/70 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="offRule" value="push" checked class="text-indigo-600 focus:ring-indigo-500">
+                                <span class="ml-1.5 font-semibold text-indigo-600 dark:text-indigo-400">往后推 N 天 (默认)</span>
+                            </label>
+                            <label class="inline-flex items-center cursor-pointer">
+                                <input type="radio" name="offRule" value="between" class="text-indigo-600 focus:ring-indigo-500">
+                                <span class="ml-1.5 font-medium text-slate-600 dark:text-slate-300">中间隔 N 天</span>
+                            </label>
+                        </div>
+
+                        <!-- Target Result Display -->
+                        <div class="bg-gradient-to-r from-indigo-50 to-blue-50 dark:from-slate-800 dark:to-indigo-950/50 p-3 rounded-xl border border-indigo-100 dark:border-slate-700 space-y-1">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-[11px] font-semibold text-slate-400">目标日期结果</span>
+                                <span id="offFormulaText" class="text-[11px] text-slate-500 dark:text-slate-400 font-mono truncate">起始日 + 1 天</span>
+                            </div>
+                            <div id="offResultDate" class="text-lg font-extrabold text-indigo-600 dark:text-indigo-400 font-mono tabular-nums">----年--月--日</div>
+                            <div id="offResultMeta" class="text-xs text-slate-600 dark:text-slate-300 truncate">星期- · 农历 ---</div>
+                        </div>
+                    </div>
+
+                    <!-- Mode 2: Interval Between Two Dates -->
+                    <div id="panelCalcInterval" class="hidden space-y-3">
+                        <div class="space-y-1.5">
+                            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">开始日期 (年 / 月 / 日)</label>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <select id="intStartYear" aria-label="开始年份" class="min-w-0 w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"></select>
+                                <select id="intStartMonth" aria-label="开始月份" class="min-w-0 w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"></select>
+                                <select id="intStartDay" aria-label="开始日期" class="min-w-0 w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"></select>
+                            </div>
+                        </div>
+
+                        <div class="space-y-1.5">
+                            <label class="block text-xs font-semibold text-slate-500 dark:text-slate-400">结束日期 (年 / 月 / 日)</label>
+                            <div class="grid grid-cols-3 gap-1.5">
+                                <select id="intEndYear" aria-label="结束年份" class="min-w-0 w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"></select>
+                                <select id="intEndMonth" aria-label="结束月份" class="min-w-0 w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"></select>
+                                <select id="intEndDay" aria-label="结束日期" class="min-w-0 w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-2 py-2 text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer"></select>
+                            </div>
+                        </div>
+
+                        <div class="bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-slate-800 dark:to-emerald-950/40 p-3 rounded-xl border border-emerald-100 dark:border-slate-700 grid grid-cols-2 gap-2.5">
+                            <div class="min-w-0">
+                                <div class="text-[11px] font-semibold text-slate-400 truncate">标准相差天数</div>
+                                <div id="intStandardDiff" class="text-base sm:text-lg font-extrabold text-emerald-600 dark:text-emerald-400 font-mono tabular-nums mt-0.5">0 天</div>
+                            </div>
+                            <div class="min-w-0 border-l border-emerald-200/60 dark:border-slate-700 pl-2.5">
+                                <div class="text-[11px] font-semibold text-slate-400 truncate">中间相隔天数</div>
+                                <div id="intBetweenDiff" class="text-base sm:text-lg font-extrabold text-slate-700 dark:text-slate-200 font-mono tabular-nums mt-0.5">0 天</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 6. WIDE RIGHT COLUMN (xl:col-span-8): 16-CURRENCY REAL-TIME CONVERTER -->
+            <div class="xl:col-span-8 min-w-0 bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 p-4 flex flex-col justify-between space-y-3">
+                <div>
+                    <div class="flex flex-wrap items-center justify-between gap-2 pb-2.5 border-b border-slate-100 dark:border-slate-800 mb-3">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <div class="w-7 h-7 rounded-lg bg-emerald-50 dark:bg-emerald-950 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="12" y1="1" x2="12" y2="23"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
+                            </div>
+                            <h3 class="font-bold text-slate-800 dark:text-slate-100 text-sm sm:text-base truncate">实时多币种汇率换算 (16币种)</h3>
+                        </div>
+
+                        <div class="flex items-center gap-1.5 shrink-0">
+                            <span id="fxRateSourceBadge" class="text-[11px] px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 font-medium">
+                                参考基准汇率
+                            </span>
+                            <button id="fxResetBtn" type="button" class="px-2.5 py-1 text-xs font-semibold bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 rounded-lg transition-colors">
+                                清空 / 重置
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- 16 Currency Input Grid Ordered by Importance with Larger Amount Font -->
+                    <div id="fxCurrencyGrid" class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2.5"></div>
+                </div>
+
+                <div id="fxRateSummary" class="text-[11px] text-slate-400 dark:text-slate-500 font-mono pt-2 border-t border-slate-100 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
+                    <span class="truncate">1 USD ≈ 7.12 CNY · 7.78 HKD · 0.92 EUR · 153.50 JPY · 0.79 GBP · 1.34 SGD</span>
+                    <span class="shrink-0">任意输入即实时联动</span>
+                </div>
+            </div>
+
+        </section>
+
+    </div>
+
+    <script>
+        /**
+         * Global Application State
+         */
+        const appState = {
+            viewYear: new Date().getFullYear(),
+            viewMonth: new Date().getMonth(),
+            weekStart: 0, // Default: 0 (Sunday First), 1 (Monday First)
+            selectedDate: new Date(),
+            todayDate: new Date(),
+            secondaryTz: 'UTC',
+            fxRates: {
+                USD: 1,
+                CNY: 7.12,
+                HKD: 7.78,
+                EUR: 0.92,
+                JPY: 153.50,
+                GBP: 0.79,
+                SGD: 1.34,
+                TWD: 32.15,
+                KRW: 1385.00,
+                CAD: 1.39,
+                THB: 34.20,
+                MYR: 4.42,
+                PHP: 58.60,
+                INR: 84.40,
+                RUB: 97.50,
+                TRY: 34.35
+            }
+        };
+
+        /**
+         * Custom 10-Year Mouse-Wheel Scrollable Dropdown Factory
+         */
+        function createMouseWheelYearPicker({
+            wrapId, btnId, textId, dropdownId, rangeLabelId, listId, stepBtnClass,
+            getInitialYear, onSelectYear
+        }) {
+            const wrap = document.getElementById(wrapId);
+            const btn = document.getElementById(btnId);
+            const textEl = document.getElementById(textId);
+            const dropdown = document.getElementById(dropdownId);
+            const rangeLabel = document.getElementById(rangeLabelId);
+            const listEl = document.getElementById(listId);
+
+            let selectedYear = getInitialYear();
+            let windowStart = Math.max(1900, Math.min(2091, selectedYear - 4));
+
+            const clampWindow = (start) => Math.max(1900, Math.min(2091, start));
+            const clampYear = (yr) => Math.max(1900, Math.min(2100, yr));
+
+            const renderList = () => {
+                const end = windowStart + 9;
+                rangeLabel.textContent = `${windowStart}–${end}`;
+                listEl.innerHTML = '';
+
+                for (let y = windowStart; y <= end; y++) {
+                    const item = document.createElement('button');
+                    item.type = 'button';
+                    const isSelected = y === selectedYear;
+                    item.className = `w-full px-3 py-1.5 text-left text-xs font-mono tabular-nums flex items-center justify-between transition-colors ${
+                        isSelected
+                            ? 'bg-indigo-600 text-white font-bold'
+                            : 'text-slate-700 dark:text-slate-200 hover:bg-indigo-50 dark:hover:bg-slate-800 hover:text-indigo-600 dark:hover:text-indigo-300'
+                    }`;
+                    item.innerHTML = `<span>${y}年</span>${isSelected ? '<span>✓</span>' : ''}`;
+                    item.addEventListener('click', () => {
+                        selectedYear = y;
+                        textEl.textContent = `${selectedYear}年`;
+                        dropdown.classList.add('hidden');
+                        onSelectYear(selectedYear);
+                    });
+                    listEl.appendChild(item);
+                }
+            };
+
+            btn.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const wasHidden = dropdown.classList.contains('hidden');
+                if (wasHidden) {
+                    windowStart = clampWindow(selectedYear - 4);
+                    renderList();
+                    dropdown.classList.remove('hidden');
+                } else {
+                    dropdown.classList.add('hidden');
+                }
+            });
+
+            // Smooth mouse wheel shift inside 10-year window (1 year per tick)
+            dropdown.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const step = e.deltaY > 0 ? 1 : -1;
+                windowStart = clampWindow(windowStart + step);
+                renderList();
+            }, { passive: false });
+
+            // Also support mouse wheel directly on the trigger button
+            btn.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const step = e.deltaY > 0 ? 1 : -1;
+                selectedYear = clampYear(selectedYear + step);
+                windowStart = clampWindow(selectedYear - 4);
+                textEl.textContent = `${selectedYear}年`;
+                if (!dropdown.classList.contains('hidden')) renderList();
+                onSelectYear(selectedYear);
+            }, { passive: false });
+
+            // Up/Down header step buttons inside dropdown
+            wrap.querySelectorAll(`.${stepBtnClass}`).forEach(stepBtn => {
+                stepBtn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const step = parseInt(stepBtn.dataset.step, 10);
+                    windowStart = clampWindow(windowStart + step);
+                    renderList();
+                });
+            });
+
+            document.addEventListener('click', (e) => {
+                if (!wrap.contains(e.target)) {
+                    dropdown.classList.add('hidden');
+                }
+            });
+
+            return {
+                setYear(yr) {
+                    selectedYear = clampYear(yr);
+                    windowStart = clampWindow(selectedYear - 4);
+                    textEl.textContent = `${selectedYear}年`;
+                    if (!dropdown.classList.contains('hidden')) renderList();
+                }
+            };
+        }
+
+        /**
+         * 1. Drift-Free High Precision Clock Engine (time.is style)
+         */
+        const ClockEngine = {
+            baseEpoch: Date.now(),
+            basePerf: performance.now(),
+
+            init() {
+                this.calibrate();
+                this.updateLocalTimezoneBadge();
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden) this.calibrate();
+                });
+                requestAnimationFrame(() => this.tick());
+            },
+
+            calibrate() {
+                this.baseEpoch = Date.now();
+                this.basePerf = performance.now();
+            },
+
+            now() {
+                return new Date(this.baseEpoch + (performance.now() - this.basePerf));
+            },
+
+            updateLocalTimezoneBadge() {
+                const offsetMin = -new Date().getTimezoneOffset();
+                const sign = offsetMin >= 0 ? '+' : '-';
+                const hrs = Math.floor(Math.abs(offsetMin) / 60);
+                const mins = Math.abs(offsetMin) % 60;
+                document.getElementById('localTzBadge').textContent = `GMT${sign}${hrs}${mins ? ':' + String(mins).padStart(2, '0') : ''}`;
+            },
+
+            getZoneParts(dateObj, tzConfig) {
+                if (tzConfig.startsWith('OFFSET_')) {
+                    const targetHrs = parseFloat(tzConfig.replace('OFFSET_', ''));
+                    const utcMs = dateObj.getTime() + dateObj.getTimezoneOffset() * 60000;
+                    const shifted = new Date(utcMs + targetHrs * 3600000);
+                    return {
+                        year: shifted.getFullYear(),
+                        month: shifted.getMonth() + 1,
+                        day: shifted.getDate(),
+                        weekday: shifted.getDay(),
+                        hour: shifted.getHours(),
+                        minute: shifted.getMinutes(),
+                        second: shifted.getSeconds(),
+                        ms: dateObj.getMilliseconds(),
+                        offsetMinutes: Math.round(targetHrs * 60)
+                    };
+                }
+
+                try {
+                    const dtf = new Intl.DateTimeFormat('en-US', {
+                        timeZone: tzConfig,
+                        year: 'numeric', month: 'numeric', day: 'numeric',
+                        weekday: 'short',
+                        hour: 'numeric', minute: 'numeric', second: 'numeric',
+                        hour12: false
+                    });
+                    const parts = dtf.formatToParts(dateObj);
+                    const map = {};
+                    parts.forEach(p => { map[p.type] = p.value; });
+
+                    const wkMap = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+                    const yr = parseInt(map.year, 10);
+                    const mo = parseInt(map.month, 10);
+                    const dy = parseInt(map.day, 10);
+                    const hr = parseInt(map.hour, 10) % 24;
+                    const mn = parseInt(map.minute, 10);
+                    const sc = parseInt(map.second, 10);
+
+                    const asUtc = Date.UTC(yr, mo - 1, dy, hr, mn, sc);
+                    const actualUtc = Date.UTC(dateObj.getUTCFullYear(), dateObj.getUTCMonth(), dateObj.getUTCDate(), dateObj.getUTCHours(), dateObj.getUTCMinutes(), dateObj.getUTCSeconds());
+                    const offsetMinutes = Math.round((asUtc - actualUtc) / 60000);
+
+                    return {
+                        year: yr, month: mo, day: dy,
+                        weekday: wkMap[map.weekday] ?? 0,
+                        hour: hr, minute: mn, second: sc,
+                        ms: dateObj.getMilliseconds(),
+                        offsetMinutes
+                    };
+                } catch (err) {
+                    return {
+                        year: dateObj.getUTCFullYear(),
+                        month: dateObj.getUTCMonth() + 1,
+                        day: dateObj.getUTCDate(),
+                        weekday: dateObj.getUTCDay(),
+                        hour: dateObj.getUTCHours(),
+                        minute: dateObj.getUTCMinutes(),
+                        second: dateObj.getUTCSeconds(),
+                        ms: dateObj.getMilliseconds(),
+                        offsetMinutes: 0
+                    };
+                }
+            },
+
+            renderColonTime(h, m, s, colonSizeClass) {
+                const hh = String(h).padStart(2, '0');
+                const mm = String(m).padStart(2, '0');
+                if (s === null) {
+                    return `<span>${hh}</span><span class="inline-flex items-center justify-center leading-none px-0.5 text-slate-400 font-sans ${colonSizeClass}">:</span><span>${mm}</span>`;
+                }
+                const ss = String(s).padStart(2, '0');
+                return `<span>${hh}</span><span class="inline-flex items-center justify-center leading-none px-1 text-slate-400 font-sans ${colonSizeClass}">:</span><span>${mm}</span><span class="inline-flex items-center justify-center leading-none px-1 text-slate-400 font-sans ${colonSizeClass}">:</span><span>${ss}</span>`;
+            },
+
+            tick() {
+                const now = this.now();
+                const weekNames = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+                // Main Local Clock
+                document.getElementById('mainClockHMS').innerHTML = this.renderColonTime(now.getHours(), now.getMinutes(), now.getSeconds(), 'text-2xl sm:text-3xl');
+                document.getElementById('mainClockMS').textContent = `.${String(now.getMilliseconds()).padStart(3, '0')}`;
+                document.getElementById('mainDateText').textContent = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日 ${weekNames[now.getDay()]}`;
+
+                // Secondary Clock
+                const sec = this.getZoneParts(now, appState.secondaryTz);
+                document.getElementById('secClockHMS').innerHTML = this.renderColonTime(sec.hour, sec.minute, sec.second, 'text-2xl sm:text-3xl');
+                document.getElementById('secClockMS').textContent = `.${String(sec.ms).padStart(3, '0')}`;
+                document.getElementById('secDateText').textContent = `${sec.year}年${sec.month}月${sec.day}日 ${weekNames[sec.weekday]}`;
+
+                const localOffsetMin = -now.getTimezoneOffset();
+                const diffHrs = Number(((sec.offsetMinutes - localOffsetMin) / 60).toFixed(1));
+                document.getElementById('secTzDiff').textContent = diffHrs === 0
+                    ? '与本地时间一致'
+                    : `比本地${diffHrs > 0 ? '快' : '慢'} ${Math.abs(diffHrs)} 小时`;
+
+                // 5 Fixed World Cities (Larger Time Font)
+                const cities = [
+                    { tz: 'America/Los_Angeles', timeId: 'cityTimeLA', dateId: 'cityDateLA' },
+                    { tz: 'America/New_York', timeId: 'cityTimeNY', dateId: 'cityDateNY' },
+                    { tz: 'Europe/London', timeId: 'cityTimeLON', dateId: 'cityDateLON' },
+                    { tz: 'Europe/Paris', timeId: 'cityTimePAR', dateId: 'cityDatePAR' },
+                    { tz: 'Asia/Tokyo', timeId: 'cityTimeTYO', dateId: 'cityDateTYO' }
+                ];
+                cities.forEach(c => {
+                    const p = this.getZoneParts(now, c.tz);
+                    document.getElementById(c.timeId).innerHTML = this.renderColonTime(p.hour, p.minute, null, 'text-sm sm:text-base');
+                    document.getElementById(c.dateId).textContent = `${String(p.month).padStart(2, '0')}/${String(p.day).padStart(2, '0')}`;
+                });
+
+                // Midnight Day Rollover Check
+                if (now.getDate() !== appState.todayDate.getDate()) {
+                    appState.todayDate = now;
+                    CalendarModule.render();
+                }
+
+                requestAnimationFrame(() => this.tick());
+            }
+        };
+
+        /**
+         * 2. Dual-Month Perpetual Calendar Module (Sunday-First Default, Inline Details, NO 宜/忌)
+         */
+        const CalendarModule = {
+            yearPicker: null,
+            solarFestivals: {
+                '1-1': '元旦', '2-14': '情人节', '3-8': '妇女节', '3-12': '植树节',
+                '4-1': '愚人节', '5-1': '劳动节', '5-4': '青年节', '6-1': '儿童节',
+                '7-1': '建党节', '8-1': '建军节', '9-10': '教师节', '10-1': '国庆节',
+                '12-24': '平安夜', '12-25': '圣诞节'
+            },
+            lunarFestivals: {
+                '1-1': '春节', '1-15': '元宵节', '2-2': '龙抬头', '5-5': '端午节',
+                '7-7': '七夕节', '7-15': '中元节', '8-15': '中秋节', '9-9': '重阳节',
+                '12-8': '腊八节', '12-23': '小年', '12-30': '除夕'
+            },
+
+            init() {
+                const monthSel = document.getElementById('navMonthSelect');
+                for (let m = 0; m < 12; m++) {
+                    const opt = document.createElement('option');
+                    opt.value = m;
+                    opt.textContent = `${m + 1}月`;
+                    monthSel.appendChild(opt);
+                }
+
+                this.yearPicker = createMouseWheelYearPicker({
+                    wrapId: 'calYearPickerWrap',
+                    btnId: 'calYearPickerBtn',
+                    textId: 'calYearPickerText',
+                    dropdownId: 'calYearPickerDropdown',
+                    rangeLabelId: 'calYearRangeLabel',
+                    listId: 'calYearPickerList',
+                    stepBtnClass: 'cal-year-step',
+                    getInitialYear: () => appState.viewYear,
+                    onSelectYear: (yr) => {
+                        appState.viewYear = yr;
+                        this.render();
+                    }
+                });
+
+                this.syncNavSelects();
+                this.updateWeekStartButtons();
+                this.render();
+                this.updateInlineDetails(appState.selectedDate);
+            },
+
+            syncNavSelects() {
+                this.yearPicker.setYear(appState.viewYear);
+                document.getElementById('navMonthSelect').value = appState.viewMonth;
+            },
+
+            updateWeekStartButtons() {
+                const monBtn = document.getElementById('weekStartMonBtn');
+                const sunBtn = document.getElementById('weekStartSunBtn');
+                const activeCls = 'px-2.5 py-0.5 rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm font-semibold transition-all';
+                const inactiveCls = 'px-2.5 py-0.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all';
+
+                if (appState.weekStart === 0) {
+                    sunBtn.className = activeCls;
+                    monBtn.className = inactiveCls;
+                } else {
+                    monBtn.className = activeCls;
+                    sunBtn.className = inactiveCls;
+                }
+            },
+
+            render() {
+                const y1 = appState.viewYear;
+                const m1 = appState.viewMonth;
+                const y2 = m1 === 11 ? y1 + 1 : y1;
+                const m2 = (m1 + 1) % 12;
+
+                document.getElementById('calTitle1').innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-indigo-500"></span><span>${y1}年 ${m1 + 1}月</span>`;
+                document.getElementById('calTitle2').innerHTML = `<span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span><span>${y2}年 ${m2 + 1}月</span>`;
+
+                this.renderWeekHeader('calWeekHeader1');
+                this.renderWeekHeader('calWeekHeader2');
+                this.renderMonthDays(y1, m1, 'calGrid1');
+                this.renderMonthDays(y2, m2, 'calGrid2');
+            },
+
+            renderWeekHeader(elId) {
+                const container = document.getElementById(elId);
+                container.innerHTML = '';
+                const labels = appState.weekStart === 0
+                    ? ['日', '一', '二', '三', '四', '五', '六']
+                    : ['一', '二', '三', '四', '五', '六', '日'];
+
+                labels.forEach((lbl, i) => {
+                    const div = document.createElement('div');
+                    const isWeekend = appState.weekStart === 0 ? (i === 0 || i === 6) : (i >= 5);
+                    div.className = `py-1 ${isWeekend ? 'text-rose-500 dark:text-rose-400 font-bold' : ''}`;
+                    div.textContent = lbl;
+                    container.appendChild(div);
+                });
+            },
+
+            renderMonthDays(year, month, gridId) {
+                const container = document.getElementById(gridId);
+                container.innerHTML = '';
+
+                const firstWeekday = new Date(year, month, 1).getDay();
+                const daysInMonth = new Date(year, month + 1, 0).getDate();
+                const daysInPrevMonth = new Date(year, month, 0).getDate();
+
+                const leadingBlanks = appState.weekStart === 0
+                    ? firstWeekday
+                    : (firstWeekday === 0 ? 6 : firstWeekday - 1);
+
+                for (let i = leadingBlanks; i > 0; i--) {
+                    container.appendChild(this.buildCell(new Date(year, month - 1, daysInPrevMonth - i + 1), true));
+                }
+                for (let d = 1; d <= daysInMonth; d++) {
+                    container.appendChild(this.buildCell(new Date(year, month, d), false));
+                }
+                const totalShown = leadingBlanks + daysInMonth;
+                const trailingBlanks = totalShown <= 35 ? 35 - totalShown : 42 - totalShown;
+                for (let d = 1; d <= trailingBlanks; d++) {
+                    container.appendChild(this.buildCell(new Date(year, month + 1, d), true));
+                }
+            },
+
+            buildCell(dateObj, isMuted) {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+
+                const isToday = this.sameDay(dateObj, appState.todayDate);
+                const isSelected = this.sameDay(dateObj, appState.selectedDate);
+                const isWeekend = dateObj.getDay() === 0 || dateObj.getDay() === 6;
+
+                let subLabel = '';
+                let isSpecial = false;
+
+                if (typeof Lunar !== 'undefined') {
+                    try {
+                        const l = Lunar.fromDate(dateObj);
+                        const term = l.getJieQi();
+                        const sKey = `${dateObj.getMonth() + 1}-${dateObj.getDate()}`;
+                        const lKey = `${l.getMonth()}-${l.getDay()}`;
+
+                        if (this.solarFestivals[sKey]) {
+                            subLabel = this.solarFestivals[sKey];
+                            isSpecial = true;
+                        } else if (this.lunarFestivals[lKey]) {
+                            subLabel = this.lunarFestivals[lKey];
+                            isSpecial = true;
+                        } else if (term) {
+                            subLabel = term;
+                            isSpecial = true;
+                        } else {
+                            subLabel = l.getDay() === 1 ? `${l.getMonthInChinese()}月` : l.getDayInChinese();
+                        }
+                    } catch (e) {}
+                }
+
+                let cls = 'min-w-0 p-1 rounded-xl flex flex-col items-center justify-center min-h-[50px] transition-all border overflow-hidden ';
+                if (isSelected) {
+                    cls += 'bg-indigo-600 text-white border-indigo-600 shadow-md shadow-indigo-500/25 scale-[1.02] z-10';
+                } else if (isToday) {
+                    cls += 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-300 dark:border-indigo-700 font-bold';
+                } else if (isMuted) {
+                    cls += 'text-slate-300 dark:text-slate-700 border-transparent hover:bg-slate-100/60 dark:hover:bg-slate-800/40';
+                } else {
+                    cls += `bg-slate-50/50 dark:bg-slate-800/40 hover:bg-slate-100 dark:hover:bg-slate-800 border-slate-100 dark:border-slate-800/80 ${isWeekend ? 'text-rose-500 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'}`;
+                }
+                btn.className = cls;
+
+                const topNum = document.createElement('span');
+                topNum.className = 'text-sm sm:text-base font-bold font-mono tabular-nums leading-none';
+                topNum.textContent = dateObj.getDate();
+
+                const botTxt = document.createElement('span');
+                botTxt.className = `text-[10px] mt-1 truncate max-w-full leading-none ${
+                    isSelected ? 'text-indigo-100' : isSpecial ? 'text-rose-500 dark:text-rose-400 font-semibold' : isMuted ? 'text-slate-300 dark:text-slate-700' : 'text-slate-400 dark:text-slate-400'
+                }`;
+                botTxt.textContent = subLabel;
+
+                btn.appendChild(topNum);
+                btn.appendChild(botTxt);
+
+                btn.addEventListener('click', () => {
+                    appState.selectedDate = dateObj;
+                    this.render();
+                    this.updateInlineDetails(dateObj);
+                });
+
+                return btn;
+            },
+
+            updateInlineDetails(dateObj) {
+                const weekNames = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+                document.getElementById('detailWeekdaySmall').textContent = weekNames[dateObj.getDay()];
+                document.getElementById('detailSolarFull').textContent = `${dateObj.getFullYear()}/${String(dateObj.getMonth() + 1).padStart(2, '0')}/${String(dateObj.getDate()).padStart(2, '0')}`;
+
+                const tag = document.getElementById('detailTodayTag');
+                if (this.sameDay(dateObj, appState.todayDate)) {
+                    tag.textContent = '今天';
+                    tag.className = 'px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-semibold shrink-0';
+                } else {
+                    tag.textContent = '选中';
+                    tag.className = 'px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/80 text-indigo-600 dark:text-indigo-300 font-semibold shrink-0';
+                }
+
+                if (typeof Lunar !== 'undefined') {
+                    try {
+                        const l = Lunar.fromDate(dateObj);
+                        document.getElementById('detailLunarFull').textContent = `农历${l.getMonthInChinese()}月${l.getDayInChinese()}`;
+                        document.getElementById('detailGanzhiZodiac').textContent = `${l.getYearInGanZhi()}年(${l.getYearShengXiao()}) ${l.getMonthInGanZhi()}月 ${l.getDayInGanZhi()}日`;
+
+                        const items = [];
+                        const term = l.getJieQi();
+                        if (term) items.push(term);
+                        const sFest = this.solarFestivals[`${dateObj.getMonth() + 1}-${dateObj.getDate()}`];
+                        if (sFest) items.push(sFest);
+                        const lFest = this.lunarFestivals[`${l.getMonth()}-${l.getDay()}`];
+                        if (lFest) items.push(lFest);
+
+                        const festBadge = document.getElementById('detailFestivalBadge');
+                        if (items.length) {
+                            festBadge.textContent = items.join(' · ');
+                            festBadge.classList.remove('hidden');
+                        } else {
+                            festBadge.classList.add('hidden');
+                        }
+                    } catch (e) {}
+                }
+            },
+
+            sameDay(a, b) {
+                return a.getFullYear() === b.getFullYear() &&
+                       a.getMonth() === b.getMonth() &&
+                       a.getDate() === b.getDate();
+            }
+        };
+
+        /**
+         * 3. Date Calculator Module (Three Separate Y/M/D Dropdowns, NO Native Calendar Popup)
+         */
+        const DateCalculator = {
+            offStartCtrl: null,
+
+            init() {
+                const now = new Date();
+                const plus30 = new Date(now);
+                plus30.setDate(plus30.getDate() + 30);
+
+                this.offStartCtrl = this.setupTripleSelect('offStartYear', 'offStartMonth', 'offStartDay', now, () => this.computeOffset());
+                this.setupTripleSelect('intStartYear', 'intStartMonth', 'intStartDay', now, () => this.computeInterval());
+                this.setupTripleSelect('intEndYear', 'intEndMonth', 'intEndDay', plus30, () => this.computeInterval());
+
+                document.getElementById('calcResetTodayBtn').addEventListener('click', () => {
+                    const today = ClockEngine.now();
+                    this.offStartCtrl.setDate(today);
+                    this.computeOffset();
+                });
+
+                document.getElementById('offDaysInput').addEventListener('input', () => this.computeOffset());
+                document.getElementById('offDirSelect').addEventListener('change', () => this.computeOffset());
+                document.querySelectorAll('input[name="offRule"]').forEach(r => {
+                    r.addEventListener('change', () => this.computeOffset());
+                });
+
+                this.computeOffset();
+                this.computeInterval();
+            },
+
+            setupTripleSelect(yId, mId, dId, initialDate, onChangeCallback) {
+                const yEl = document.getElementById(yId);
+                const mEl = document.getElementById(mId);
+                const dEl = document.getElementById(dId);
+
+                for (let y = 1900; y <= 2100; y++) {
+                    const opt = document.createElement('option');
+                    opt.value = y;
+                    opt.textContent = `${y}年`;
+                    if (y === initialDate.getFullYear()) opt.selected = true;
+                    yEl.appendChild(opt);
+                }
+
+                for (let m = 1; m <= 12; m++) {
+                    const opt = document.createElement('option');
+                    opt.value = m;
+                    opt.textContent = `${m}月`;
+                    if (m === initialDate.getMonth() + 1) opt.selected = true;
+                    mEl.appendChild(opt);
+                }
+
+                const syncDays = (preferredDay) => {
+                    const year = parseInt(yEl.value, 10);
+                    const month = parseInt(mEl.value, 10);
+                    const maxDays = new Date(year, month, 0).getDate();
+                    const prevDay = preferredDay || parseInt(dEl.value, 10) || 1;
+                    const validDay = Math.min(prevDay, maxDays);
+
+                    dEl.innerHTML = '';
+                    for (let d = 1; d <= maxDays; d++) {
+                        const opt = document.createElement('option');
+                        opt.value = d;
+                        opt.textContent = `${d}日`;
+                        if (d === validDay) opt.selected = true;
+                        dEl.appendChild(opt);
+                    }
+                };
+
+                syncDays(initialDate.getDate());
+
+                yEl.addEventListener('change', () => { syncDays(); onChangeCallback(); });
+                mEl.addEventListener('change', () => { syncDays(); onChangeCallback(); });
+                dEl.addEventListener('change', onChangeCallback);
+
+                return {
+                    setDate(dateObj) {
+                        yEl.value = dateObj.getFullYear();
+                        mEl.value = dateObj.getMonth() + 1;
+                        syncDays(dateObj.getDate());
+                    }
+                };
+            },
+
+            computeOffset() {
+                const y = parseInt(document.getElementById('offStartYear').value, 10);
+                const m = parseInt(document.getElementById('offStartMonth').value, 10) - 1;
+                const d = parseInt(document.getElementById('offStartDay').value, 10);
+                const n = Math.max(0, parseInt(document.getElementById('offDaysInput').value, 10) || 0);
+                const dir = document.getElementById('offDirSelect').value;
+                const rule = document.querySelector('input[name="offRule"]:checked')?.value || 'push';
+
+                const deltaDays = rule === 'between' ? (n + 1) : n;
+                const signedDelta = dir === 'before' ? -deltaDays : deltaDays;
+
+                const target = new Date(y, m, d + signedDelta);
+                const weekNames = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
+
+                document.getElementById('offResultDate').textContent = `${target.getFullYear()}年${target.getMonth() + 1}月${target.getDate()}日`;
+
+                let lunarText = '';
+                if (typeof Lunar !== 'undefined') {
+                    try {
+                        const l = Lunar.fromDate(target);
+                        lunarText = ` · 农历${l.getMonthInChinese()}月${l.getDayInChinese()}`;
+                    } catch (e) {}
+                }
+                document.getElementById('offResultMeta').textContent = `${weekNames[target.getDay()]}${lunarText}`;
+
+                const signStr = dir === 'before' ? '-' : '+';
+                document.getElementById('offFormulaText').textContent = rule === 'between'
+                    ? `${m + 1}月${d}日 ${signStr} (${n}+1)天`
+                    : `${m + 1}月${d}日 ${signStr} ${n}天`;
+            },
+
+            computeInterval() {
+                const sY = parseInt(document.getElementById('intStartYear').value, 10);
+                const sM = parseInt(document.getElementById('intStartMonth').value, 10) - 1;
+                const sD = parseInt(document.getElementById('intStartDay').value, 10);
+
+                const eY = parseInt(document.getElementById('intEndYear').value, 10);
+                const eM = parseInt(document.getElementById('intEndMonth').value, 10) - 1;
+                const eD = parseInt(document.getElementById('intEndDay').value, 10);
+
+                const startUtc = Date.UTC(sY, sM, sD);
+                const endUtc = Date.UTC(eY, eM, eD);
+                const diffDays = Math.round((endUtc - startUtc) / 86400000);
+                const absDays = Math.abs(diffDays);
+                const betweenDays = absDays > 0 ? absDays - 1 : 0;
+
+                document.getElementById('intStandardDiff').textContent = `${diffDays} 天`;
+                document.getElementById('intBetweenDiff').textContent = `${betweenDays} 天`;
+            }
+        };
+
+        /**
+         * 4. Real-Time Multi-Currency Converter Module (16 Currencies Ordered by Importance, Larger Amount Font)
+         */
+        const CurrencyConverter = {
+            currencies: [
+                { code: 'CNY', name: '人民币', flag: '🇨🇳', symbol: '¥', digits: 2 },
+                { code: 'USD', name: '美元', flag: '🇺🇸', symbol: '$', digits: 2 },
+                { code: 'HKD', name: '港币', flag: '🇭🇰', symbol: 'HK$', digits: 2 },
+                { code: 'EUR', name: '欧元', flag: '🇪🇺', symbol: '€', digits: 2 },
+                { code: 'JPY', name: '日元', flag: '🇯🇵', symbol: '¥', digits: 0 },
+                { code: 'GBP', name: '英镑', flag: '🇬🇧', symbol: '£', digits: 2 },
+                { code: 'SGD', name: '新加坡元', flag: '🇸🇬', symbol: 'S$', digits: 2 },
+                { code: 'TWD', name: '新台币', flag: '🇹🇼', symbol: 'NT$', digits: 2 },
+                { code: 'KRW', name: '韩元', flag: '🇰🇷', symbol: '₩', digits: 0 },
+                { code: 'CAD', name: '加拿大元', flag: '🇨🇦', symbol: 'C$', digits: 2 },
+                { code: 'THB', name: '泰铢', flag: '🇹🇭', symbol: '฿', digits: 2 },
+                { code: 'MYR', name: '马来西亚令吉', flag: '🇲🇾', symbol: 'RM', digits: 2 },
+                { code: 'PHP', name: '菲律宾比索', flag: '🇵🇭', symbol: '₱', digits: 2 },
+                { code: 'INR', name: '印度卢比', flag: '🇮🇳', symbol: '₹', digits: 2 },
+                { code: 'RUB', name: '俄罗斯卢布', flag: '🇷🇺', symbol: '₽', digits: 2 },
+                { code: 'TRY', name: '土耳其里拉', flag: '🇹🇷', symbol: '₺', digits: 2 }
+            ],
+
+            init() {
+                const grid = document.getElementById('fxCurrencyGrid');
+                grid.innerHTML = '';
+
+                this.currencies.forEach(c => {
+                    const card = document.createElement('div');
+                    card.className = 'min-w-0 bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700/80 focus-within:border-emerald-500 focus-within:ring-2 focus-within:ring-emerald-500/20 rounded-xl px-2.5 py-2 transition-all overflow-hidden';
+                    card.innerHTML = `
+                        <div class="flex items-center justify-between text-xs mb-1 min-w-0">
+                            <span class="font-bold text-slate-700 dark:text-slate-200 truncate">${c.flag} ${c.name}</span>
+                            <span class="font-mono text-[11px] font-semibold text-slate-400 shrink-0">${c.code}</span>
+                        </div>
+                        <div class="flex items-center gap-1.5 min-w-0">
+                            <span class="text-xs sm:text-sm font-mono font-bold text-emerald-600 dark:text-emerald-400 shrink-0">${c.symbol}</span>
+                            <input type="number" step="any" data-currency="${c.code}" placeholder="0" aria-label="${c.name}金额" class="fx-input min-w-0 w-full flex-1 bg-transparent text-base sm:text-lg font-mono font-bold text-slate-800 dark:text-white outline-none tabular-nums">
+                        </div>
+                    `;
+                    grid.appendChild(card);
+                });
+
+                const inputs = document.querySelectorAll('.fx-input');
+                inputs.forEach(input => {
+                    input.addEventListener('input', (e) => {
+                        this.convertFrom(e.target.dataset.currency, e.target.value);
+                    });
+                });
+
+                document.getElementById('fxResetBtn').addEventListener('click', () => {
+                    inputs.forEach(inp => { inp.value = ''; });
+                });
+
+                // Default initial demonstration value: 100 USD
+                const usdInput = document.querySelector('.fx-input[data-currency="USD"]');
+                if (usdInput) {
+                    usdInput.value = '100';
+                    this.convertFrom('USD', '100');
+                }
+
+                // Optional background live rate update with graceful fallback
+                this.fetchLiveRates();
+            },
+
+            convertFrom(baseCurrency, rawString) {
+                const inputs = document.querySelectorAll('.fx-input');
+                if (rawString === '' || rawString === null || isNaN(parseFloat(rawString))) {
+                    inputs.forEach(inp => {
+                        if (inp.dataset.currency !== baseCurrency) inp.value = '';
+                    });
+                    return;
+                }
+
+                const amount = parseFloat(rawString);
+                const baseRate = appState.fxRates[baseCurrency];
+                if (!baseRate) return;
+
+                const usdAmount = amount / baseRate;
+
+                inputs.forEach(inp => {
+                    const targetCurrency = inp.dataset.currency;
+                    if (targetCurrency === baseCurrency) return;
+
+                    const meta = this.currencies.find(item => item.code === targetCurrency);
+                    const converted = usdAmount * appState.fxRates[targetCurrency];
+                    const fixedDigits = meta ? meta.digits : 2;
+                    inp.value = Number(converted.toFixed(fixedDigits));
+                });
+            },
+
+            async fetchLiveRates() {
+                try {
+                    const controller = new AbortController();
+                    const timer = setTimeout(() => controller.abort(), 3500);
+                    const res = await fetch('https://open.er-api.com/v6/latest/USD', { signal: controller.signal });
+                    clearTimeout(timer);
+
+                    if (!res.ok) return;
+                    const data = await res.json();
+                    if (data && data.result === 'success' && data.rates) {
+                        this.currencies.forEach(c => {
+                            if (typeof data.rates[c.code] === 'number') {
+                                appState.fxRates[c.code] = data.rates[c.code];
+                            }
+                        });
+
+                        document.getElementById('fxRateSourceBadge').textContent = '实时汇率已更新';
+                        document.getElementById('fxRateSourceBadge').className = 'text-[11px] px-2 py-0.5 rounded-md bg-emerald-100 dark:bg-emerald-950 text-emerald-700 dark:text-emerald-300 font-semibold';
+
+                        const r = appState.fxRates;
+                        document.getElementById('fxRateSummary').firstElementChild.textContent =
+                            `1 USD ≈ ${r.CNY.toFixed(2)} CNY · ${r.HKD.toFixed(2)} HKD · ${r.EUR.toFixed(2)} EUR · ${r.JPY.toFixed(2)} JPY · ${r.GBP.toFixed(2)} GBP · ${r.SGD.toFixed(2)} SGD`;
+
+                        // Re-sync currently populated input if any
+                        const usdInp = document.querySelector('.fx-input[data-currency="USD"]');
+                        if (usdInp && usdInp.value !== '') {
+                            this.convertFrom('USD', usdInp.value);
+                        }
+                    }
+                } catch (e) {
+                    // Graceful silent fallback to built-in reference rates
+                }
+            }
+        };
+
+        /**
+         * Event Bindings & Bootstrap
+         */
+        document.addEventListener('DOMContentLoaded', () => {
+            ClockEngine.init();
+            CalendarModule.init();
+            DateCalculator.init();
+            CurrencyConverter.init();
+
+            // Clock Calibration
+            document.getElementById('calibrateBtn').addEventListener('click', () => ClockEngine.calibrate());
+
+            // Secondary Clock Preset Buttons & Select Sync
+            const secSelect = document.getElementById('secTzSelect');
+            const presetBtns = document.querySelectorAll('.sec-tz-preset');
+
+            const setSecondaryZone = (tzVal) => {
+                appState.secondaryTz = tzVal;
+                secSelect.value = tzVal;
+                presetBtns.forEach(btn => {
+                    if (btn.dataset.tz === tzVal) {
+                        btn.className = 'sec-tz-preset px-2 py-0.5 rounded text-[11px] font-medium bg-indigo-600 text-white transition-colors shrink-0';
+                    } else {
+                        btn.className = 'sec-tz-preset px-2 py-0.5 rounded text-[11px] font-medium bg-slate-800 hover:bg-slate-700 text-slate-300 transition-colors shrink-0';
+                    }
+                });
+            };
+
+            presetBtns.forEach(btn => {
+                btn.addEventListener('click', () => setSecondaryZone(btn.dataset.tz));
+            });
+            secSelect.addEventListener('change', (e) => setSecondaryZone(e.target.value));
+
+            // Calendar Navigation Controls
+            document.getElementById('todayBtn').addEventListener('click', () => {
+                const now = ClockEngine.now();
+                appState.viewYear = now.getFullYear();
+                appState.viewMonth = now.getMonth();
+                appState.selectedDate = now;
+                CalendarModule.syncNavSelects();
+                CalendarModule.render();
+                CalendarModule.updateInlineDetails(now);
+            });
+
+            document.getElementById('prevMonthBtn').addEventListener('click', () => {
+                if (appState.viewMonth === 0) {
+                    appState.viewMonth = 11;
+                    appState.viewYear--;
+                } else {
+                    appState.viewMonth--;
+                }
+                CalendarModule.syncNavSelects();
+                CalendarModule.render();
+            });
+
+            document.getElementById('nextMonthBtn').addEventListener('click', () => {
+                if (appState.viewMonth === 11) {
+                    appState.viewMonth = 0;
+                    appState.viewYear++;
+                } else {
+                    appState.viewMonth++;
+                }
+                CalendarModule.syncNavSelects();
+                CalendarModule.render();
+            });
+
+            document.getElementById('navMonthSelect').addEventListener('change', (e) => {
+                appState.viewMonth = parseInt(e.target.value, 10);
+                CalendarModule.render();
+            });
+
+            document.getElementById('weekStartSunBtn').addEventListener('click', () => {
+                appState.weekStart = 0;
+                CalendarModule.updateWeekStartButtons();
+                CalendarModule.render();
+            });
+
+            document.getElementById('weekStartMonBtn').addEventListener('click', () => {
+                appState.weekStart = 1;
+                CalendarModule.updateWeekStartButtons();
+                CalendarModule.render();
+            });
+
+            // Dark/Light Theme Toggle
+            document.getElementById('themeToggleBtn').addEventListener('click', () => {
+                const isDark = document.documentElement.classList.toggle('dark');
+                document.getElementById('themeSunIcon').classList.toggle('hidden', !isDark);
+                document.getElementById('themeMoonIcon').classList.toggle('hidden', isDark);
+            });
+
+            // Date Calculator Tabs
+            const tabOff = document.getElementById('tabCalcOffset');
+            const tabInt = document.getElementById('tabCalcInterval');
+            const panelOff = document.getElementById('panelCalcOffset');
+            const panelInt = document.getElementById('panelCalcInterval');
+
+            tabOff.addEventListener('click', () => {
+                tabOff.className = 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm font-semibold transition-all';
+                tabInt.className = 'px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all';
+                panelOff.classList.remove('hidden');
+                panelInt.classList.add('hidden');
+            });
+
+            tabInt.addEventListener('click', () => {
+                tabInt.className = 'px-2.5 py-1 rounded-lg bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-300 shadow-sm font-semibold transition-all';
+                tabOff.className = 'px-2.5 py-1 rounded-lg text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-all';
+                panelInt.classList.remove('hidden');
+                panelOff.classList.add('hidden');
+            });
+        });
+    </script>
+</body>
+</html>
