@@ -1,6 +1,6 @@
 #!/bin/sh
 # LXC Debian / Alpine 纯净重装脚本
-# 仅适用于 uzumaru，别的lxc不适用
+# 仅适用于 uzumaru，SSH端口默认22即可，别的lxc不适用
 # License: GPLv3
 
 set -e
